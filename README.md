@@ -74,7 +74,13 @@ En plus des indicateurs, le programme signale :
 
 ⏱️ Environ 6 s à la première analyse, 2 s ensuite (empreintes mises en cache).
 
-🧾 **Analyse fiable ou signalée incomplète** : chaque commande envoyée au téléphone se termine par un marqueur de fin, et un `adb get-state` est lancé à la fin de l'analyse. Si le téléphone disparaît en cours de route ou si une commande n'est pas allée jusqu'au bout, tout le résultat est marqué **« Analyse incomplète »** : un « aucun logiciel espion connu détecté » ne s'affiche jamais à tort comme un résultat sûr.
+🧾 **Analyse fiable ou signalée incomplète** : chaque commande envoyée au téléphone se termine par un marqueur de fin, et un `adb get-state` est lancé à la fin de l'analyse. Tout le résultat est marqué **« Analyse incomplète »** si :
+
+- le téléphone disparaît en cours de route, ou une commande n'est pas allée jusqu'au bout ;
+- une liste d'applis n'a pas pu être lue (le paquet système `android` doit toujours y figurer) ;
+- une vérification a échoué sur le téléphone (par exemple `settings` ou `pm` en erreur). Elle est alors affichée **« non vérifié »**, jamais « activé », « non détecté » ou « rien trouvé ».
+
+Un « aucun logiciel espion connu détecté » ne s'affiche donc jamais à tort comme un résultat sûr : tant qu'une vérification manque, le programme dit « parmi ce qui a pu être vérifié, impossible de conclure ».
 
 > [!CAUTION]
 > **Si un stalkerware est détecté, ne le supprime pas tout de suite.** Sa suppression prévient souvent la personne qui l'a installé. Contacte d'abord une association spécialisée, comme [Echap](https://echap.eu.org/) en France ou la [Coalition Against Stalkerware](https://stopstalkerware.org/fr/), pour préparer ta sécurité.
@@ -88,12 +94,54 @@ Le bouton **Générer un rapport**, à côté du nom du téléphone, propose deu
 
 | Type | Contenu | Format |
 |---|---|---|
-| **Basique** (par défaut) | Appareil, déroulement de l'analyse (complète ou non), logiciels espions, accès sensibles, réglages de sécurité contrôlés un par un, nombre d'applis par catégorie, bases utilisées et **limites de l'analyse** | **PDF** (par défaut) ou **HTML** |
-| **Complet** (à venir) | Pour une analyse par un expert ou pour servir de pièce à conviction en justice | |
+| **Basique** (par défaut) | Appareil, déroulement de l'analyse (complète ou non), logiciels espions, accès sensibles, réglages de sécurité contrôlés un par un (ou « non vérifié »), nombre d'applis par catégorie, bases utilisées et **limites de l'analyse** | **PDF** (par défaut) ou **HTML** |
+| **Complet** | Rapport d'examen technique, pour un expert, une association ou un dossier en justice, accompagné d'un **dossier de preuve** | **PDF** et **HTML** |
 
-- Le rapport est enregistré dans le dossier **Documents** (`~/Documents` ou `XDG_DOCUMENTS_DIR`), sous un nom comme `Rapport_Ulefone_Armor_22_2026-11-27_12h31.pdf`. Un rapport existant n'est **jamais écrasé** et le fichier n'est lisible que par son propriétaire.
+- Le rapport basique est enregistré dans le dossier **Documents** (`~/Documents` ou `XDG_DOCUMENTS_DIR`), sous un nom comme `Rapport_Ulefone_Armor_22_2026-11-27_12h31.pdf`. Un rapport existant n'est **jamais écrasé** et le fichier n'est lisible que par son propriétaire.
 - L'**adresse IP** du téléphone n'y figure pas : le rapport peut être transmis à une association ou à un proche.
-- Le PDF est produit par le programme lui-même, **sans dépendance** supplémentaire.
+- Le PDF est produit par le programme lui-même, **sans dépendance** supplémentaire. Une cellule de tableau plus haute qu'une page continue sur les pages suivantes : aucun texte n'est perdu.
+
+<details>
+<summary>Le rapport complet et son dossier de preuve</summary>
+
+**Avant l'examen**, le programme demande :
+- la confirmation que le téléphone est **celui de la personne qui demande l'examen**, avec son **consentement écrit** (examiner le téléphone d'un tiers à son insu est une infraction) ;
+- le nom de l'examinateur, un numéro de dossier, la chaîne de possession du téléphone et son état à la réception.
+
+**La collecte** ne lance que des commandes **en lecture seule**, prises dans une liste fermée : propriétés, paquets, batterie, accès sensibles (appops), accessibilité, clés adb, utilisateurs, montages, empreintes SHA-256 des APK tiers, puis la recherche d'indicateurs. Les collectes qui exposent la vie privée sont **désactivées par défaut**, une case chacune :
+- utilisation des applis ;
+- localisation ;
+- réseaux Wi-Fi ;
+- comptes ;
+- bases de données ;
+- journal système ;
+- rapport de bogue complet.
+
+**Le dossier de preuve** est un dossier neuf (droits `0700`) qui contient :
+
+| Fichier | Contenu |
+|---|---|
+| sorties brutes | une par commande, avec les noms d'[androidqf](https://github.com/mvt-project/androidqf) quand ils existent (lisible par `mvt-android check-androidqf`) |
+| `acquisition.json`, `command.log` | chaque commande, avec son heure UTC, son code de retour et l'empreinte SHA-256 de sa sortie |
+| rapports | le rapport complet en PDF et en HTML |
+| `hashes.csv` | l'empreinte SHA-256 de tous les fichiers ci-dessus |
+
+Chaque fichier est créé en `0600` et aucun n'est jamais écrasé. Dans les lignes de commande du journal, l'adresse du téléphone est remplacée par `[appareil]`.
+
+**Le rapport** contient :
+- un résumé et la synthèse des constatations ;
+- l'appareil examiné et l'écart d'horloge du téléphone avec le PC ;
+- la méthode, avec l'empreinte du programme et d'adb ;
+- les bases d'indicateurs utilisées, avec l'empreinte de chaque fichier ;
+- les constatations, la **chronologie** des installations, retraits et accès sensibles, avec les logiciels espions connus retirés récemment d'après l'historique de la batterie ;
+- l'interprétation avec un niveau de confiance, et les limites ;
+- les actions faites pendant la session et les signatures.
+
+Si la recherche n'a pas pu être menée à bien (collecte interrompue, base absente ou vérification non faite), le rapport le dit et **ne conclut jamais à l'absence de logiciel espion**.
+
+**L'horodatage** est facultatif. On peut envoyer **seulement l'empreinte** de `hashes.csv` à un serveur d'horodatage RFC 3161 choisi par l'utilisateur. Sinon, l'heure système du PC est notée, et indiquée comme non certifiée.
+
+</details>
 
 ## 📦 Installation
 
@@ -160,6 +208,19 @@ make
 
 > [!NOTE]
 > Garde `logo.bmp` et le dossier `photo de telephone/` à côté de l'exécutable : ils sont chargés au démarrage.
+
+#### Tests
+
+```bash
+make test   # tests sans téléphone ni interface (un faux adb simule le téléphone)
+```
+
+Les tests couvrent notamment :
+- la lecture des sorties d'Android ;
+- l'analyse de sécurité, avec des vérifications volontairement mises en échec ;
+- les rapports PDF et HTML ;
+- le dossier de preuve, l'horodatage et le lecteur JSON ;
+- la reconnaissance des modèles de téléphone.
 
 ## 🚀 Utilisation
 
@@ -228,24 +289,44 @@ Si [MVT](https://github.com/mvt-project/mvt) est installé, ses propres indicate
 
 ```
 .
-├── main.cpp              # Interface (ImGui), connexion ADB, détection des applis, actions
-├── securite.cpp / .h     # Logiciels espions : indicateurs STIX2, analyse, certificats d'APK
-├── uad.cpp / .h          # Téléchargement et lecture de la liste UAD-ng
-├── alternatives.cpp / .h # Alternatives libres : catalogue, version et logo (F-Droid ou éditeur)
-├── decouverte.cpp / .h   # Découverte automatique du port du débogage sans fil (mDNS, scan, sonde adb)
-├── association.cpp / .h  # Association du PC au téléphone (adb pair, code à 6 chiffres)
-├── rapport.cpp / .h      # Rapports d'analyse : écriture en PDF (sans bibliothèque) ou en HTML
-├── json.h                # Mini lecteur JSON sans dépendance
-├── outils.cpp / .h       # Commandes shell (avec marqueur de fin), téléchargement, chemins de données
-├── imgui/                # Dear ImGui (sous-module git)
-├── photo de telephone/   # Photos des modèles reconnus
-├── logo.bmp              # Icône de la fenêtre
+├── main.cpp                  # Interface (ImGui) et enchaînement des actions
+├── adb.cpp / .h              # adb embarqué ou système, connexion, commandes sur le téléphone
+├── usb.cpp / .h              # Téléphones branchés en USB (adb devices)
+├── analyse.cpp / .h          # Analyse du téléphone : modèle, applis, sécurité, contrôle final
+├── catalogue_apps.cpp / .h   # Applis connues (bloatwares, applis problématiques)
+├── securite.cpp / .h         # Logiciels espions : indicateurs STIX2, analyse, certificats d'APK, « non vérifié »
+├── conseils_espion.cpp / .h  # Avertissement et contacts avant de supprimer un logiciel espion
+├── uad.cpp / .h              # Téléchargement et lecture de la liste UAD-ng
+├── alternatives.cpp / .h     # Alternatives libres : catalogue, version et logo (F-Droid ou éditeur)
+├── decouverte.cpp / .h       # Découverte automatique du port du débogage sans fil (mDNS, scan, sonde adb)
+├── association.cpp / .h      # Association du PC au téléphone (adb pair, code à 6 chiffres)
+├── modeles_telephone.cpp / .h# Modèles reconnus et leur photo
+├── rapport.cpp / .h          # Mise en page des rapports : PDF (sans bibliothèque) ou HTML
+├── rapport_analyse.cpp / .h  # Contenu du rapport basique
+├── rapport_complet.cpp / .h  # Contenu du rapport complet
+├── collecte.cpp / .h         # Collecte du rapport complet (commandes en lecture seule)
+├── acquisition.cpp / .h      # Journal des commandes : liste fermée, heure UTC, SHA-256 des sorties
+├── identification.cpp / .h   # Identité de l'appareil, écart d'horloge, version d'adb
+├── traces_android.cpp / .h   # Lecture des sorties dumpsys (paquets, batterie, appops…)
+├── chronologie.cpp / .h      # Chronologie des installations, retraits et accès sensibles
+├── dossier_preuve.cpp / .h   # Dossier de preuve : fichiers 0600 sans écrasement, hashes.csv
+├── horodatage.cpp / .h       # Horodatage RFC 3161 de hashes.csv (facultatif)
+├── generation.cpp / .h       # Enchaînement du rapport complet (collecte → dossier → rapports)
+├── empreinte.cpp / .h        # SHA-1 et SHA-256 (OpenSSL)
+├── json.h                    # Mini lecteur JSON strict, sans dépendance
+├── outils.cpp / .h           # Commandes shell (marqueur de fin, code de retour), téléchargement, fichiers
+├── version.h                 # Numéro de version
+├── tests/                    # Tests (make test)
+├── packaging/appimage/       # Construction de l'AppImage (Docker, Ubuntu 20.04)
+├── imgui/                    # Dear ImGui (sous-module git)
+├── photo de telephone/       # Photos des modèles reconnus (BMP ou PNG)
+├── logo.bmp                  # Icône de la fenêtre
 └── Makefile
 ```
 
 - Les commandes ADB tournent dans un **thread séparé** pour ne pas figer la fenêtre.
 - Les noms de paquets, adresses et chemins insérés dans les commandes shell sont **validés** (caractères autorisés uniquement).
-- Modèles reconnus pour la photo : Ulefone Armor 22, Google Pixel 6, Google Pixel 11, Samsung Galaxy S26. Les autres modèles s'affichent avec la photo par défaut, et un menu déroulant permet d'en choisir une autre.
+- Modèles reconnus pour la photo : Ulefone Armor 22, Google Pixel 6, Google Pixel 11, Samsung Galaxy S26, Fairphone 5. Les autres modèles s'affichent avec la photo par défaut, et un menu déroulant permet d'en choisir une autre.
 
 ## ⚠️ Limites connues
 
@@ -254,6 +335,7 @@ Si [MVT](https://github.com/mvt-project/mvt) est installé, ses propres indicate
 - **Sans root, une partie des indicateurs est inexploitable** : les quelque 6 800 indicateurs de domaines, d'URL et d'adresses IP concernent surtout les SMS et l'historique de navigation, illisibles via ADB sur un Android récent.
 - La section « Accès sensibles » liste aussi des **applis légitimes** (gestionnaires de mots de passe, blocage d'appels…). Vérifie avant de supprimer.
 - Les descriptions UAD-ng sont **en anglais**.
+- **Horodatage RFC 3161** : le programme vérifie que le jeton porte bien l'empreinte de `hashes.csv` et son propre nonce, mais **pas la signature de l'autorité**. Conserve le fichier `.tsr` et fais-le vérifier si besoin, par exemple avec `openssl ts -verify`.
 
 ## 🛣️ Feuille de route
 
@@ -263,8 +345,8 @@ Si [MVT](https://github.com/mvt-project/mvt) est installé, ses propres indicate
 - [x] Avertissement de sécurité avant la suppression d'un logiciel espion détecté
 - [x] Découverte automatique du port du débogage sans fil
 - [x] Rapport d'analyse basique (PDF ou HTML)
-- [ ] Rapport d'analyse complet (expertise, pièce à conviction)
-- [ ] Historique des installations et désinstallations (traces d'un espion déjà supprimé)
+- [x] Rapport d'analyse complet avec dossier de preuve (expertise, pièce à conviction)
+- [x] Historique des installations et désinstallations (chronologie du rapport complet, traces d'un espion déjà supprimé)
 - [ ] Version Windows
 - [ ] Traduction française des descriptions UAD-ng
 
