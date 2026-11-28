@@ -24,9 +24,6 @@ lache_mon_android
 .DS_Store
 Thumbs.db
 
-# Paramètres locaux de Claude Code
-.claude/settings.local.json
-
 # AppImage générée
 dist/
 tests/test_usb
