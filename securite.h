@@ -27,6 +27,7 @@ struct Detection
     std::string menace; // nom du logiciel espion (ex. "TheTruthSpy")
     std::string source; // collection d'indicateurs (ex. "Stalkerware Indicators of Compromise")
     std::string preuve; // ce qui a correspondu (nom du paquet, empreinte de l'APK, certificat)
+    std::string valeur; // valeur exacte relevée sur le téléphone (nom, SHA-256 de l'APK, empreinte du certificat)
 };
 
 // Trace d'un logiciel espion qui n'est pas une appli (processus, fichier, propriété système)
@@ -48,6 +49,23 @@ struct AppSensible
     bool hors_magasin    = false; // installée depuis un fichier APK ou par ADB
 };
 
+// Empreinte SHA-256 d'un APK d'appli tierce, calculée sur le téléphone (sha256sum)
+struct EmpreinteApk
+{
+    std::string paquet;
+    std::string chemin;
+    std::string sha256;
+};
+
+// Fichier de la base d'indicateurs chargé au moment de l'analyse
+struct FichierIndicateurs
+{
+    std::string nom;        // nom du fichier (.stix2)
+    std::string collection; // nom lisible de la collection
+    std::string sha256;     // empreinte du fichier sur le disque
+    size_t      indicateurs = 0;
+};
+
 struct RapportSecurite
 {
     std::vector<Detection>   detections;
@@ -55,10 +73,44 @@ struct RapportSecurite
     std::vector<AppSensible> a_surveiller;
     std::vector<std::string> alertes;        // réglages affaiblis, root, bootloader...
     size_t indicateurs_verifies = 0;         // taille de la base au moment de l'analyse
+    std::vector<EmpreinteApk> empreintes_apk; // APK des applis tierces (si la base a des empreintes)
+
+    // Vérifications qui n'ont pas pu être faites (commande en échec sur le téléphone, sortie
+    // illisible) : libellés de securite::controle. Leur résultat n'est ni « bon » ni « mauvais ».
+    std::vector<std::string> non_verifies;
+
+    bool non_verifie(const std::string& controle) const
+    {
+        for (const std::string& c : non_verifies)
+            if (c == controle)
+                return true;
+        return false;
+    }
 };
 
 namespace securite
 {
+    // Libellés des vérifications (affichés tels quels dans les rapports). Les cinq derniers sont
+    // aussi les noms des points de la section « Réglages de sécurité » du rapport basique.
+    namespace controle
+    {
+        inline const std::string PAQUETS          = "liste des applis installées";
+        inline const std::string APPLIS_TIERCES   = "liste des applis installées par l'utilisateur";
+        inline const std::string EMPREINTES       = "empreintes SHA-256 des APK";
+        inline const std::string CERTIFICATS      = "certificats de signature des APK";
+        inline const std::string PROCESSUS        = "processus en cours";
+        inline const std::string PROPRIETES       = "propriétés système";
+        inline const std::string INSTALLEURS      = "origine des applis (magasin ou fichier APK)";
+        inline const std::string ACCESSIBILITE    = "services d'accessibilité";
+        inline const std::string NOTIFICATIONS    = "accès aux notifications";
+        inline const std::string ADMINISTRATEURS  = "administrateurs de l'appareil";
+        inline const std::string PLAY_PROTECT     = "Google Play Protect";
+        inline const std::string APPLIS_INCONNUES = "Analyse des applis inconnues";
+        inline const std::string VERIF_ADB        = "Vérification des installations par ADB";
+        inline const std::string ROOT             = "Accès root";
+        inline const std::string BOOTLOADER       = "Bootloader";
+    }
+
     // (Re)charge la base d'indicateurs depuis le disque. Appelé au démarrage et après une mise à jour.
     // Lit notre dossier et, s'il existe, celui de MVT (~/.local/share/mvt/indicators).
     void charger_indicateurs();
@@ -72,6 +124,19 @@ namespace securite
 
     // Date de la dernière mise à jour (vide si jamais téléchargée)
     std::string date_mise_a_jour();
+
+    // Fichiers de la base actuellement chargée, avec leur SHA-256 (pour le rapport complet)
+    std::vector<FichierIndicateurs> fichiers_indicateurs();
+
+    // Le nom de paquet est-il celui d'un logiciel espion connu ? (pour un paquet désinstallé)
+    bool menace_connue(const std::string& paquet, Detection& detection);
+
+    // L'empreinte SHA-256 (minuscules) est-elle celle d'un APK de logiciel espion connu ?
+    bool empreinte_connue(const std::string& sha256, Detection& detection);
+
+    // Oublie les empreintes déjà calculées : la prochaine analyse relance toutes les commandes
+    // (le rapport complet doit pouvoir montrer chaque commande dans son journal)
+    void vider_cache();
 
     // Analyse l'appareil. `adb` = "adb -s IP:PORT ", `installes` = paquets installés.
     RapportSecurite analyser(const std::string& adb, const std::set<std::string>& installes);

@@ -46,8 +46,9 @@ struct InfosAppareil
 // Premier client F-Droid installé et activé parmi `actifs`, ou "" s'il n'y en a pas
 std::string client_fdroid(const std::set<std::string>& actifs);
 
-// Lance une commande "pm list packages ..." et renvoie l'ensemble des noms de paquets
-std::set<std::string> lister_paquets(const std::string& commande);
+// Lance une commande "pm list packages ..." et renvoie l'ensemble des noms de paquets.
+// `reussie` (facultatif) : false si la commande a échoué (liste vide ou partielle, pas « aucune appli »)
+std::set<std::string> lister_paquets(const std::string& commande, bool* reussie = nullptr);
 
 // Construit une AppTrouvee : nom de nos listes, sinon de UAD-ng, sinon le paquet ;
 // description et dépendances de UAD-ng si le paquet y figure

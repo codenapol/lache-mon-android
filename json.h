@@ -79,13 +79,47 @@ private:
 
         // Nombre : gardé sous forme de texte (inutile ici)
         const size_t debut = i_;
-        while (!fini() && (std::isdigit((unsigned char)s_[i_]) ||
-                           std::string("+-.eE").find(s_[i_]) != std::string::npos))
-            ++i_;
-        if (i_ == debut)
+        if (!nombre())
             return false;
         v.type = Json::NOMBRE;
         v.texte = s_.substr(debut, i_ - debut);
+        return true;
+    }
+
+    // Avance sur au moins un chiffre ; false s'il n'y en a aucun
+    bool chiffres()
+    {
+        const size_t debut = i_;
+        while (!fini() && std::isdigit((unsigned char)s_[i_]))
+            ++i_;
+        return i_ > debut;
+    }
+
+    // Grammaire JSON d'un nombre : -?(0|[1-9][0-9]*)(.[0-9]+)?([eE][+-]?[0-9]+)?
+    bool nombre()
+    {
+        if (!fini() && s_[i_] == '-')
+            ++i_;
+        if (fini() || !std::isdigit((unsigned char)s_[i_]))
+            return false;
+        if (s_[i_] == '0')
+            ++i_; // pas de zéro en tête : « 01 » s'arrête après le 0 et échoue plus loin
+        else
+            chiffres();
+        if (!fini() && s_[i_] == '.')
+        {
+            ++i_;
+            if (!chiffres())
+                return false;
+        }
+        if (!fini() && (s_[i_] == 'e' || s_[i_] == 'E'))
+        {
+            ++i_;
+            if (!fini() && (s_[i_] == '+' || s_[i_] == '-'))
+                ++i_;
+            if (!chiffres())
+                return false;
+        }
         return true;
     }
 
@@ -169,6 +203,8 @@ private:
             const char c = s_[i_++];
             if (c == '"')
                 return true;
+            if ((unsigned char)c < 0x20)
+                return false; // caractère de contrôle non échappé (interdit par la RFC 8259)
             if (c != '\\') { sortie += c; continue; }
             if (fini())
                 return false;
@@ -188,12 +224,20 @@ private:
                     unsigned long cp;
                     if (!hexa4(cp))
                         return false;
-                    // Paire de substitution UTF-16
-                    if (cp >= 0xD800 && cp <= 0xDBFF && s_.compare(i_, 2, "\\u") == 0)
+                    // Octet nul : il couperait le texte dans toute fonction C (nos données n'en ont jamais)
+                    if (cp == 0)
+                        return false;
+                    // Moitié basse d'une paire UTF-16 sans moitié haute : UTF-8 invalide
+                    if (cp >= 0xDC00 && cp <= 0xDFFF)
+                        return false;
+                    // Moitié haute : doit être suivie de « \u » et d'une moitié basse (DC00 à DFFF)
+                    if (cp >= 0xD800 && cp <= 0xDBFF)
                     {
-                        i_ += 2;
                         unsigned long bas;
-                        if (!hexa4(bas))
+                        if (s_.compare(i_, 2, "\\u") != 0)
+                            return false;
+                        i_ += 2;
+                        if (!hexa4(bas) || bas < 0xDC00 || bas > 0xDFFF)
                             return false;
                         cp = 0x10000 + ((cp - 0xD800) << 10) + (bas - 0xDC00);
                     }

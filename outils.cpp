@@ -8,6 +8,12 @@
 
 #include "outils.h"
 
+#include <cerrno>
+#include <cstring>
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
 #include <cctype>
 #include <cstdio>
 #include <cstdlib>
@@ -24,6 +30,7 @@ namespace
     const std::string MARQUEUR_FIN = "@@LACHE_MON_ANDROID_FIN@@";
 
     thread_local size_t commandes_incompletes = 0;
+    thread_local ObservateurCommandes observateur_courant;
 
     // Ajoute l'affichage du marqueur après la commande (sous-shell : un « exit » ne l'empêche pas).
     // `redirection` reste juste après la commande, comme avant, pour ne rien changer à son comportement.
@@ -86,9 +93,11 @@ ResultatCommande executer_avec_marqueur(const std::string& commande)
     FILE* flux = popen(avec_marqueur(commande, "2>&1").c_str(), "r");
     if (flux)
     {
-        char tampon[512];
-        while (fgets(tampon, sizeof(tampon), flux))
-            brut += tampon;
+        // fread et non fgets : un octet nul ne doit pas couper la sortie (empreinte exacte)
+        char tampon[65536];
+        size_t lus;
+        while ((lus = fread(tampon, 1, sizeof(tampon), flux)) > 0)
+            brut.append(tampon, lus);
         pclose(flux);
     }
     extraire_marqueur(brut, r);
@@ -125,16 +134,32 @@ size_t suivi_commandes_incompletes()
     return commandes_incompletes;
 }
 
+void observer_commandes(ObservateurCommandes observateur)
+{
+    observateur_courant = std::move(observateur);
+}
+
+ResultatCommande executer_resultat(const std::string& commande)
+{
+    const auto debut = std::chrono::system_clock::now();
+    ResultatCommande r = executer_avec_marqueur(commande);
+    if (observateur_courant)
+        observateur_courant(commande, r, false, debut, std::chrono::system_clock::now());
+    noter_si_incomplete(commande, r);
+    return r;
+}
+
 std::string executer(const std::string& commande)
 {
-    const ResultatCommande r = executer_avec_marqueur(commande);
-    noter_si_incomplete(commande, r);
-    return r.sortie;
+    return executer_resultat(commande).sortie;
 }
 
 std::string executer_binaire(const std::string& commande)
 {
+    const auto debut = std::chrono::system_clock::now();
     const ResultatCommande r = executer_binaire_avec_marqueur(commande);
+    if (observateur_courant)
+        observateur_courant(commande, r, true, debut, std::chrono::system_clock::now());
     noter_si_incomplete(commande, r);
     return r.sortie;
 }
@@ -208,4 +233,48 @@ bool telecharger(const std::string& url, const fs::path& destination)
     }
     fs::rename(temporaire, destination, ec);
     return !ec;
+}
+
+bool ecrire_fichier_exclusif(const fs::path& chemin, const std::string& contenu, std::string& erreur)
+{
+    const int fd = ::open(chemin.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+    if (fd < 0)
+    {
+        erreur = "Impossible de créer " + chemin.string() + " : " + std::strerror(errno);
+        return false;
+    }
+    size_t ecrits = 0;
+    while (ecrits < contenu.size())
+    {
+        const ssize_t n = ::write(fd, contenu.data() + ecrits, contenu.size() - ecrits);
+        if (n < 0 && errno == EINTR)
+            continue;
+        if (n <= 0)
+        {
+            erreur = "Impossible d'écrire " + chemin.string() + " : " + std::strerror(errno);
+            ::close(fd);
+            ::unlink(chemin.c_str());
+            return false;
+        }
+        ecrits += (size_t)n;
+    }
+    const bool synchronise = ::fsync(fd) == 0;
+    const bool ferme       = ::close(fd) == 0;
+    if (!synchronise || !ferme)
+    {
+        erreur = "Impossible d'enregistrer " + chemin.string() + " : " + std::strerror(errno);
+        ::unlink(chemin.c_str());
+        return false;
+    }
+    return true;
+}
+
+bool creer_dossier_exclusif(const fs::path& chemin, std::string& erreur)
+{
+    if (::mkdir(chemin.c_str(), 0700) != 0)
+    {
+        erreur = "Impossible de créer le dossier " + chemin.string() + " : " + std::strerror(errno);
+        return false;
+    }
+    return true;
 }

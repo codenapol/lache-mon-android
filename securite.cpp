@@ -7,10 +7,10 @@
 // Il est distribué SANS AUCUNE GARANTIE. Voir le fichier LICENSE.
 
 #include "securite.h"
+#include "empreinte.h"
 #include "json.h"
 #include "outils.h"
 
-#include <openssl/evp.h>
 #include <openssl/pkcs7.h>
 #include <openssl/x509.h>
 
@@ -52,6 +52,7 @@ struct Base
     std::unordered_map<std::string, Origine> chemins;      // "file:path"
     std::unordered_map<std::string, Origine> noms_fichiers;// "file:name"
     std::string date;                                      // dernière mise à jour
+    std::vector<FichierIndicateurs> fichiers;              // fichiers chargés (rapport complet)
 
     size_t taille() const
     {
@@ -274,23 +275,6 @@ uint64_t u64(const char* p)
     return u32(p) | ((uint64_t)u32(p + 4) << 32);
 }
 
-// Empreinte hexadécimale (minuscules) avec l'algorithme demandé (EVP_sha1, EVP_sha256)
-std::string empreinte_hex(const std::string& donnees, const EVP_MD* algo)
-{
-    unsigned char resultat[EVP_MAX_MD_SIZE];
-    unsigned int taille = 0;
-    if (!EVP_Digest(donnees.data(), donnees.size(), resultat, &taille, algo, nullptr))
-        return "";
-    static const char* hexa = "0123456789abcdef";
-    std::string texte;
-    for (unsigned int k = 0; k < taille; ++k)
-    {
-        texte += hexa[resultat[k] >> 4];
-        texte += hexa[resultat[k] & 0xF];
-    }
-    return texte;
-}
-
 // Lit `taille` octets à partir de `debut` dans un fichier du téléphone (dd par blocs de 4 Kio,
 // sans transférer le reste du fichier)
 std::string lire_morceau(const std::string& adb, const std::string& chemin, uint64_t debut, uint64_t taille)
@@ -434,8 +418,8 @@ std::vector<std::string> empreintes_certificats(const std::string& adb, const st
     std::vector<std::string> empreintes;
     for (const std::string& cert : certificats)
     {
-        empreintes.push_back(empreinte_hex(cert, EVP_sha1()));
-        empreintes.push_back(empreinte_hex(cert, EVP_sha256()));
+        empreintes.push_back(empreinte::sha1(cert));
+        empreintes.push_back(empreinte::sha256(cert));
     }
     std::sort(empreintes.begin(), empreintes.end());
     empreintes.erase(std::unique(empreintes.begin(), empreintes.end()), empreintes.end());
@@ -482,7 +466,10 @@ void charger_indicateurs()
         {
             const auto nom = noms.find(f.filename().string());
             const std::string source = nom != noms.end() ? nom->second : f.stem().string();
+            const size_t avant = nouvelle->taille();
             charger_fichier(f, source, *nouvelle);
+            nouvelle->fichiers.push_back({f.filename().string(), source, empreinte::sha256(lire_fichier(f)),
+                                          nouvelle->taille() - avant});
         }
     }
 
@@ -567,6 +554,38 @@ std::string date_mise_a_jour()
     return base()->date;
 }
 
+std::vector<FichierIndicateurs> fichiers_indicateurs()
+{
+    return base()->fichiers;
+}
+
+bool menace_connue(const std::string& paquet, Detection& detection)
+{
+    const auto b = base();
+    const auto it = b->paquets.find(paquet);
+    if (it == b->paquets.end())
+        return false;
+    detection = {paquet, it->second.menace, it->second.source, "nom du paquet", paquet};
+    return true;
+}
+
+bool empreinte_connue(const std::string& sha256, Detection& detection)
+{
+    const auto b = base();
+    const auto it = b->empreintes.find(minuscules(sha256));
+    if (it == b->empreintes.end())
+        return false;
+    detection = {"", it->second.menace, it->second.source, "empreinte SHA-256 de l'APK", minuscules(sha256)};
+    return true;
+}
+
+void vider_cache()
+{
+    std::lock_guard<std::mutex> garde(verrou_cache);
+    cache_empreintes.clear();
+    cache_certificats.clear();
+}
+
 RapportSecurite analyser(const std::string& adb, const std::set<std::string>& installes)
 {
     RapportSecurite rapport;
@@ -574,11 +593,24 @@ RapportSecurite analyser(const std::string& adb, const std::set<std::string>& in
     rapport.indicateurs_verifies = b->taille();
     std::set<std::string> deja_detectes;
 
+    // Une vérification qui n'a pas pu être faite n'est jamais comptée comme « rien trouvé »
+    auto non_verifie = [&](const std::string& controle)
+    {
+        if (rapport.non_verifie(controle))
+            return;
+        rapport.non_verifies.push_back(controle);
+        std::clog << "[SECURITE] Non vérifié : " << controle << std::endl;
+    };
+
+    // Le paquet « android » (le système) figure toujours dans la liste : s'il manque, elle n'a pas été lue
+    if (!installes.count("android"))
+        non_verifie(controle::PAQUETS);
+
     // --- 1. Noms de paquets connus comme logiciels espions ---
     for (const std::string& paquet : installes)
         if (auto it = b->paquets.find(paquet); it != b->paquets.end())
         {
-            rapport.detections.push_back({paquet, it->second.menace, it->second.source, "nom du paquet"});
+            rapport.detections.push_back({paquet, it->second.menace, it->second.source, "nom du paquet", paquet});
             deja_detectes.insert(paquet);
         }
 
@@ -586,7 +618,10 @@ RapportSecurite analyser(const std::string& adb, const std::set<std::string>& in
     // "package:/data/app/~~xx==/com.x-yy==/base.apk=com.x"
     std::map<std::string, std::string> apk_vers_paquet;
     {
-        std::istringstream flux(executer(adb + "shell pm list packages -3 -f"));
+        const ResultatCommande liste = executer_resultat(adb + "shell pm list packages -3 -f");
+        if (!liste.reussie())
+            non_verifie(controle::APPLIS_TIERCES);
+        std::istringstream flux(liste.sortie);
         std::string ligne;
         while (std::getline(flux, ligne))
         {
@@ -633,6 +668,7 @@ RapportSecurite analyser(const std::string& adb, const std::set<std::string>& in
             }
         }
 
+        size_t sans_empreinte = 0; // APK illisible ou sortie de sha256sum incomplète
         for (const auto& [chemin, paquet] : apk_vers_paquet)
         {
             std::string empreinte;
@@ -640,19 +676,30 @@ RapportSecurite analyser(const std::string& adb, const std::set<std::string>& in
                 std::lock_guard<std::mutex> garde(verrou_cache);
                 auto it = cache_empreintes.find(chemin);
                 if (it == cache_empreintes.end())
+                {
+                    ++sans_empreinte;
                     continue;
+                }
                 empreinte = it->second;
             }
+            rapport.empreintes_apk.push_back({paquet, chemin, empreinte});
             const auto it = b->empreintes.find(empreinte);
             if (it != b->empreintes.end() && deja_detectes.insert(paquet).second)
                 rapport.detections.push_back({paquet, it->second.menace, it->second.source,
-                                              "empreinte SHA-256 de l'APK"});
+                                              "empreinte SHA-256 de l'APK", empreinte});
+        }
+        if (sans_empreinte > 0)
+        {
+            std::clog << "[SECURITE] " << sans_empreinte << " APK sans empreinte SHA-256" << std::endl;
+            non_verifie(controle::EMPREINTES);
         }
     }
 
     // --- 2 bis. Certificats de signature des APK des applis tierces ---
     // (un espion re-compilé change d'empreinte, mais garde souvent le même certificat)
     if (!b->certificats.empty())
+    {
+        size_t sans_certificat = 0; // un APK est toujours signé : aucun certificat = lecture ratée
         for (const auto& [chemin, paquet] : apk_vers_paquet)
         {
             std::vector<std::string> empreintes;
@@ -669,20 +716,31 @@ RapportSecurite analyser(const std::string& adb, const std::set<std::string>& in
                 if (!empreintes.empty())
                     cache_certificats[chemin] = empreintes;
             }
+            if (empreintes.empty())
+                ++sans_certificat;
             for (const std::string& e : empreintes)
                 if (auto it = b->certificats.find(e); it != b->certificats.end())
                 {
                     if (deja_detectes.insert(paquet).second)
                         rapport.detections.push_back({paquet, it->second.menace, it->second.source,
-                                                      "certificat de signature de l'APK"});
+                                                      "certificat de signature de l'APK", e});
                     break;
                 }
         }
+        if (sans_certificat > 0)
+        {
+            std::clog << "[SECURITE] " << sans_certificat << " APK sans certificat lisible" << std::endl;
+            non_verifie(controle::CERTIFICATS);
+        }
+    }
 
     // --- 2 ter. Processus en cours ---
     if (!b->processus.empty())
     {
-        std::istringstream flux(executer(adb + "shell ps -A -o NAME"));
+        const ResultatCommande ps = executer_resultat(adb + "shell ps -A -o NAME");
+        if (!ps.reussie())
+            non_verifie(controle::PROCESSUS);
+        std::istringstream flux(ps.sortie);
         std::string ligne;
         std::set<std::string> deja;
         const size_t debut_traces = rapport.traces.size();
@@ -734,7 +792,10 @@ RapportSecurite analyser(const std::string& adb, const std::set<std::string>& in
     if (!b->proprietes.empty())
     {
         // "[nom]: [valeur]"
-        std::istringstream flux(executer(adb + "shell getprop"));
+        const ResultatCommande proprietes = executer_resultat(adb + "shell getprop");
+        if (!proprietes.reussie())
+            non_verifie(controle::PROPRIETES);
+        std::istringstream flux(proprietes.sortie);
         std::string ligne;
         while (std::getline(flux, ligne))
         {
@@ -800,9 +861,14 @@ RapportSecurite analyser(const std::string& adb, const std::set<std::string>& in
 
     // --- 3. Applis tierces avec des accès qui permettent d'espionner ---
     std::map<std::string, std::string> installeurs; // paquet tiers → installeur
+    bool installeurs_lus = false;
     {
         // "package:com.x  installer=com.android.vending"
-        std::istringstream flux(executer(adb + "shell pm list packages -3 -i"));
+        const ResultatCommande liste = executer_resultat(adb + "shell pm list packages -3 -i");
+        installeurs_lus = liste.reussie();
+        if (!installeurs_lus)
+            non_verifie(controle::INSTALLEURS);
+        std::istringstream flux(liste.sortie);
         std::string ligne;
         while (std::getline(flux, ligne))
         {
@@ -830,14 +896,29 @@ RapportSecurite analyser(const std::string& adb, const std::set<std::string>& in
         app.*acces = true;
     };
 
-    for (const std::string& p : paquets_de_composants(executer(adb + "shell settings get secure enabled_accessibility_services")))
+    // Réglage lu par « settings get » : vide si la commande a échoué (la vérification est notée non faite)
+    auto lire_reglage = [&](const std::string& espace_cle, const std::string& controle)
+    {
+        const ResultatCommande r = executer_resultat(adb + "shell settings get " + espace_cle);
+        if (!r.reussie())
+        {
+            non_verifie(controle);
+            return std::string();
+        }
+        return nettoyer(r.sortie);
+    };
+
+    for (const std::string& p : paquets_de_composants(lire_reglage("secure enabled_accessibility_services", controle::ACCESSIBILITE)))
         marquer(p, &AppSensible::accessibilite);
-    for (const std::string& p : paquets_de_composants(executer(adb + "shell settings get secure enabled_notification_listeners")))
+    for (const std::string& p : paquets_de_composants(lire_reglage("secure enabled_notification_listeners", controle::NOTIFICATIONS)))
         marquer(p, &AppSensible::notifications);
 
     // Administrateurs : lignes "com.x/.Recepteur:" sous "Enabled Device Admins"
     {
-        std::istringstream flux(executer(adb + "shell dumpsys device_policy"));
+        const ResultatCommande admins = executer_resultat(adb + "shell dumpsys device_policy");
+        if (!admins.reussie())
+            non_verifie(controle::ADMINISTRATEURS);
+        std::istringstream flux(admins.sortie);
         std::string ligne;
         bool dans_bloc = false;
         while (std::getline(flux, ligne))
@@ -859,7 +940,8 @@ RapportSecurite analyser(const std::string& adb, const std::set<std::string>& in
                                                 "com.google.android.packageinstaller", "com.android.shell"};
     for (auto& [paquet, app] : sensibles)
     {
-        app.hors_magasin = hors_magasin.count(installeurs[paquet]) > 0;
+        // Installeur inconnu parce que la liste n'a pas été lue : on n'affirme rien
+        app.hors_magasin = installeurs_lus && hors_magasin.count(installeurs[paquet]) > 0;
         rapport.a_surveiller.push_back(app);
     }
     // Les plus suspectes d'abord : hors magasin, puis nombre d'accès
@@ -869,24 +951,31 @@ RapportSecurite analyser(const std::string& adb, const std::set<std::string>& in
                      [&](const AppSensible& x, const AppSensible& y) { return score(x) > score(y); });
 
     // --- 4. Réglages de sécurité affaiblis ---
-    auto reglage = [&](const char* espace, const char* cle)
-    { return nettoyer(executer(adb + "shell settings get " + espace + " " + cle)); };
-
-    if (reglage("global", "package_verifier_enable") == "0")
+    if (lire_reglage("global package_verifier_enable", controle::PLAY_PROTECT) == "0")
         rapport.alertes.push_back("Google Play Protect est désactivé.");
-    if (reglage("global", "upload_apk_enable") == "0")
+    if (lire_reglage("global upload_apk_enable", controle::APPLIS_INCONNUES) == "0")
         rapport.alertes.push_back("Play Protect n'analyse plus les applis inconnues.");
-    if (reglage("global", "verifier_verify_adb_installs") == "0")
+    if (lire_reglage("global verifier_verify_adb_installs", controle::VERIF_ADB) == "0")
         rapport.alertes.push_back("Les applis installées par ADB ne sont plus vérifiées.");
-    if (executer(adb + "shell which su magisk").find('/') != std::string::npos)
+
+    // « which » renvoie 1 quand il ne trouve rien : c'est un résultat, pas un échec
+    const ResultatCommande root = executer_resultat(adb + "shell which su magisk");
+    if (!root.complete() || (root.code_retour != 0 && root.code_retour != 1))
+        non_verifie(controle::ROOT);
+    else if (root.sortie.find('/') != std::string::npos)
         rapport.alertes.push_back("Accès root détecté (su ou Magisk présent).");
-    if (nettoyer(executer(adb + "shell getprop ro.boot.verifiedbootstate")) == "orange")
+
+    const ResultatCommande demarrage = executer_resultat(adb + "shell getprop ro.boot.verifiedbootstate");
+    if (!demarrage.reussie())
+        non_verifie(controle::BOOTLOADER);
+    else if (nettoyer(demarrage.sortie) == "orange")
         rapport.alertes.push_back("Bootloader déverrouillé : le système a pu être modifié.");
 
     std::clog << "[SECURITE] " << rapport.detections.size() << " détection(s), "
               << rapport.traces.size() << " trace(s), "
               << rapport.a_surveiller.size() << " appli(s) à surveiller, "
-              << rapport.alertes.size() << " alerte(s)" << std::endl;
+              << rapport.alertes.size() << " alerte(s), "
+              << rapport.non_verifies.size() << " vérification(s) non faite(s)" << std::endl;
     return rapport;
 }
 

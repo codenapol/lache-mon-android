@@ -51,48 +51,57 @@ std::string nom_et_paquet(const std::string& paquet)
 namespace
 {
 // Section « Réglages de sécurité » du rapport : chaque point contrôlé par securite::analyser,
-// avec son résultat. Un point est en défaut quand son texte d'alerte (securite.cpp) est présent.
+// avec son résultat. Un point est en défaut quand son texte d'alerte (securite.cpp) est présent,
+// et non vérifié quand sa commande a échoué (il n'est alors ni « bon » ni « mauvais »).
 void ajouter_reglages_securite(Rapport& r, const RapportSecurite& s)
 {
     struct Point
     {
-        const char* nom;     // ce qui est contrôlé
-        const char* role;    // à quoi il sert
-        const char* alerte;  // texte exact de l'alerte dans securite.cpp
-        const char* bon;     // résultat quand tout va bien
-        const char* mauvais; // résultat en défaut
+        const std::string& nom; // ce qui est contrôlé (libellé de securite::controle)
+        const char* role;       // à quoi il sert
+        const char* alerte;     // texte exact de l'alerte dans securite.cpp
+        const char* bon;        // résultat quand tout va bien
+        const char* mauvais;    // résultat en défaut
     };
+    namespace c = securite::controle;
     const Point points[] = {
-        {"Google Play Protect", "analyse les applis installées à la recherche de logiciels malveillants",
+        {c::PLAY_PROTECT, "analyse les applis installées à la recherche de logiciels malveillants",
          "Google Play Protect est désactivé.", "activé", "désactivé"},
-        {"Analyse des applis inconnues", "Play Protect envoie à Google les applis inconnues pour les examiner",
+        {c::APPLIS_INCONNUES, "Play Protect envoie à Google les applis inconnues pour les examiner",
          "Play Protect n'analyse plus les applis inconnues.", "activée", "désactivée"},
-        {"Vérification des installations par ADB", "contrôle les applis installées depuis un ordinateur",
+        {c::VERIF_ADB, "contrôle les applis installées depuis un ordinateur",
          "Les applis installées par ADB ne sont plus vérifiées.", "activée", "désactivée"},
-        {"Accès root", "un accès root (su, Magisk) permet à une appli de contourner toutes les protections",
+        {c::ROOT, "un accès root (su, Magisk) permet à une appli de contourner toutes les protections",
          "Accès root détecté (su ou Magisk présent).", "non détecté", "détecté"},
-        {"Bootloader", "un bootloader déverrouillé permet de modifier le système",
+        {c::BOOTLOADER, "un bootloader déverrouillé permet de modifier le système",
          "Bootloader déverrouillé : le système a pu être modifié.", "aucun déverrouillage détecté", "déverrouillé"},
     };
 
     auto en_defaut = [&](const char* alerte)
     { return std::find(s.alertes.begin(), s.alertes.end(), alerte) != s.alertes.end(); };
 
-    size_t defauts = 0;
+    size_t defauts = 0, non_verifies = 0;
     for (const Point& p : points)
+    {
         defauts += en_defaut(p.alerte);
-    if (defauts == 0)
-        r.ajouter(TypeBloc::TEXTE, "Aucun réglage affaibli détecté. Les " + std::to_string(std::size(points)) +
-                                   " points suivants ont été contrôlés :");
+        non_verifies += s.non_verifie(p.nom);
+    }
+    const std::string total = std::to_string(std::size(points));
+    if (defauts > 0)
+        r.ajouter(TypeBloc::ALERTE, std::to_string(defauts) + " réglage(s) affaibli(s) sur " + total + " points contrôlés :");
+    else if (non_verifies > 0)
+        r.ajouter(TypeBloc::ALERTE, std::to_string(non_verifies) + " point(s) sur " + total +
+                                    " n'ont pas pu être vérifiés (commande en échec sur le téléphone) :");
     else
-        r.ajouter(TypeBloc::ALERTE, std::to_string(defauts) + " réglage(s) affaibli(s) sur " +
-                                    std::to_string(std::size(points)) + " points contrôlés :");
+        r.ajouter(TypeBloc::TEXTE, "Aucun réglage affaibli détecté. Les " + total + " points suivants ont été contrôlés :");
 
     for (const Point& p : points)
     {
         const bool defaut = en_defaut(p.alerte);
-        r.ajouter(TypeBloc::PUCE, std::string(p.nom) + " : " + (defaut ? p.mauvais : p.bon) + (defaut ? " (à corriger)" : "") +
-                                  ". Rôle : " + p.role + ".");
+        const std::string resultat = s.non_verifie(p.nom) ? std::string("non vérifié (commande en échec)")
+                                   : defaut               ? std::string(p.mauvais) + " (à corriger)"
+                                                          : std::string(p.bon);
+        r.ajouter(TypeBloc::PUCE, p.nom + " : " + resultat + ". Rôle : " + p.role + ".");
     }
 
     // Alerte éventuelle qui ne correspondrait à aucun point ci-dessus : jamais perdue
@@ -131,8 +140,15 @@ Rapport rapport_basique(const InfosAppareil& infos)
                                 "et le téléphone répondait encore à la fin.");
 
     r.ajouter(TypeBloc::SECTION, "Logiciels espions");
+    // Recherche faite en entier ? Sinon, « aucun » ne veut dire que « aucun parmi ce qui a été vérifié »
+    std::string non_faites;
+    for (const std::string& c : s.non_verifies)
+        non_faites += (non_faites.empty() ? "" : ", ") + c;
     if (s.indicateurs_verifies == 0)
         r.ajouter(TypeBloc::ALERTE, "Base anti-espions absente : la recherche de logiciels espions connus n'a pas été faite.");
+    else if (s.detections.empty() && s.traces.empty() && !non_faites.empty())
+        r.ajouter(TypeBloc::ALERTE, "Aucun logiciel espion connu détecté parmi ce qui a pu être vérifié, mais la recherche "
+                                    "est incomplète (non vérifié : " + non_faites + "). Ce résultat ne permet pas de conclure.");
     else if (s.detections.empty() && s.traces.empty())
         r.ajouter(TypeBloc::TEXTE, "Aucun logiciel espion connu détecté.");
     else
@@ -150,8 +166,18 @@ Rapport rapport_basique(const InfosAppareil& infos)
     }
 
     r.ajouter(TypeBloc::SECTION, "Accès sensibles à vérifier");
+    namespace c = securite::controle;
+    std::string acces_non_verifies;
+    for (const std::string* controle : {&c::APPLIS_TIERCES, &c::ACCESSIBILITE, &c::NOTIFICATIONS, &c::ADMINISTRATEURS, &c::INSTALLEURS})
+        if (s.non_verifie(*controle))
+            acces_non_verifies += (acces_non_verifies.empty() ? "" : ", ") + *controle;
+    if (!acces_non_verifies.empty())
+        r.ajouter(TypeBloc::ALERTE, "Vérification incomplète (non vérifié : " + acces_non_verifies +
+                                    ") : la liste ci-dessous peut être incomplète.");
     if (s.a_surveiller.empty())
-        r.ajouter(TypeBloc::TEXTE, "Aucune appli installée par l'utilisateur ne dispose d'un accès sensible.");
+        r.ajouter(TypeBloc::TEXTE, acces_non_verifies.empty()
+                                   ? "Aucune appli installée par l'utilisateur ne dispose d'un accès sensible."
+                                   : "Aucune appli avec un accès sensible parmi ce qui a pu être vérifié.");
     else
     {
         r.ajouter(TypeBloc::DISCRET, "Pas forcément malveillantes : vérifie que chacune a été installée volontairement.");

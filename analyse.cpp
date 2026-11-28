@@ -59,10 +59,13 @@ AppTrouvee creer_app(const std::string& paquet, std::string nom)
 }
 
 // Lance une commande "pm list packages ..." et renvoie l'ensemble des noms de paquets
-std::set<std::string> lister_paquets(const std::string& commande)
+std::set<std::string> lister_paquets(const std::string& commande, bool* reussie)
 {
     std::set<std::string> paquets;
-    std::string liste = executer(commande);
+    const ResultatCommande r = executer_resultat(commande);
+    if (reussie)
+        *reussie = r.reussie();
+    const std::string& liste = r.sortie;
     size_t pos = 0;
     while (pos < liste.size())
     {
@@ -92,18 +95,32 @@ void trier(std::vector<AppTrouvee>& apps)
 
 namespace
 {
-// Contrôle final de l'analyse : le téléphone doit encore répondre (adb get-state) et chaque
-// commande doit avoir renvoyé son marqueur de fin. Sinon, tout le résultat est marqué incomplet.
-void controle_final(const std::string& adb, InfosAppareil& infos)
+// Contrôle final de l'analyse : le téléphone doit encore répondre (adb get-state), chaque
+// commande doit avoir renvoyé son marqueur de fin, chaque liste d'applis doit avoir été lue et
+// chaque vérification de sécurité faite. Sinon, tout le résultat est marqué incomplet.
+void controle_final(const std::string& adb, InfosAppareil& infos, bool listes_lues)
 {
     const size_t interrompues = suivi_commandes_incompletes();
     const std::string etat = nettoyer(executer(adb + "get-state"));
+    std::vector<std::string> raisons;
     if (etat != "device")
-        infos.raison_incomplet = "le téléphone a disparu pendant l'analyse";
+        raisons.push_back("le téléphone a disparu pendant l'analyse");
     else if (interrompues > 0)
-        infos.raison_incomplet = std::to_string(interrompues) +
+        raisons.push_back(std::to_string(interrompues) +
             (interrompues > 1 ? " commandes ne sont pas allées jusqu'au bout"
-                              : " commande n'est pas allée jusqu'au bout");
+                              : " commande n'est pas allée jusqu'au bout"));
+    if (!listes_lues)
+        raisons.push_back("la liste des applis n'a pas pu être lue en entier");
+    if (!infos.securite.non_verifies.empty())
+    {
+        std::string liste;
+        for (const std::string& c : infos.securite.non_verifies)
+            liste += (liste.empty() ? "" : ", ") + c;
+        raisons.push_back("vérifications non faites : " + liste);
+    }
+    infos.raison_incomplet.clear();
+    for (const std::string& r : raisons)
+        infos.raison_incomplet += (infos.raison_incomplet.empty() ? "" : " ; ") + r;
     infos.incomplet = !infos.raison_incomplet.empty();
     if (infos.incomplet)
         std::clog << "[CONTROLE] Analyse incomplète : " << infos.raison_incomplet
@@ -144,10 +161,14 @@ InfosAppareil detection_info(const std::string& cible)
     if (infos.nom_commercial == "null")
         infos.nom_commercial.clear();
 
-    std::set<std::string> installes = lister_paquets(adb + "shell pm list packages");     // installés
-    std::set<std::string> actifs    = lister_paquets(adb + "shell pm list packages -e");  // installés + activés
-    std::set<std::string> desactives= lister_paquets(adb + "shell pm list packages -d");  // installés + désactivés
-    std::set<std::string> tous      = lister_paquets(adb + "shell pm list packages -u");  // + désinstallés
+    bool lue[4] = {};
+    std::set<std::string> installes = lister_paquets(adb + "shell pm list packages", &lue[0]);     // installés
+    std::set<std::string> actifs    = lister_paquets(adb + "shell pm list packages -e", &lue[1]);  // installés + activés
+    std::set<std::string> desactives= lister_paquets(adb + "shell pm list packages -d", &lue[2]);  // installés + désactivés
+    std::set<std::string> tous      = lister_paquets(adb + "shell pm list packages -u", &lue[3]);  // + désinstallés
+    // Le paquet « android » (le système) est toujours installé et activé : s'il manque, la liste est fausse
+    const bool listes_lues = lue[0] && lue[1] && lue[2] && lue[3] &&
+                             installes.count("android") && actifs.count("android") && tous.count("android");
     infos.actifs        = actifs;
     infos.client_fdroid = client_fdroid(actifs);
 
@@ -197,7 +218,7 @@ InfosAppareil detection_info(const std::string& cible)
     // Recherche de logiciels espions (indicateurs MVT + accès sensibles + réglages)
     infos.securite = securite::analyser(adb, installes);
 
-    controle_final(adb, infos);
+    controle_final(adb, infos, listes_lues);
 
     std::clog << "[DETECTION] " << infos.fabricant << " " << infos.modele
               << " | " << infos.bloatwares.size() << " bloatwares, "

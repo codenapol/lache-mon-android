@@ -9,7 +9,9 @@
 #pragma once
 // Petites fonctions partagées entre les modules
 
+#include <chrono>
 #include <filesystem>
+#include <functional>
 #include <string>
 
 // Exécute une commande shell et renvoie sa sortie (stdout + stderr)
@@ -27,17 +29,34 @@ struct ResultatCommande
     int  code_retour   = -1;     // code de retour (valable si marqueur_recu)
     bool coupure_adb   = false;  // adb signale que l'appareil a disparu (offline, introuvable...)
 
+    // Allée jusqu'au bout : le shell du PC a affiché le marqueur et adb n'a pas perdu l'appareil.
+    // Ne dit rien de la commande lancée sur le téléphone, qui a pu échouer (voir reussie).
     bool complete() const { return marqueur_recu && !coupure_adb; }
+
+    // Allée jusqu'au bout ET réussie (code de retour 0). Un code ≠ 0 peut être normal pour certaines
+    // commandes (« which » qui ne trouve rien, « ls » d'un chemin absent) : à chaque appelant de choisir.
+    bool reussie() const { return complete() && code_retour == 0; }
 };
 
 // Versions détaillées de executer et executer_binaire (utilisées par elles)
 ResultatCommande executer_avec_marqueur(const std::string& commande);
 ResultatCommande executer_binaire_avec_marqueur(const std::string& commande);
 
+// Comme executer (observée et comptée de la même façon), mais renvoie aussi le code de retour :
+// pour les vérifications qui doivent distinguer « rien trouvé » de « commande en échec »
+ResultatCommande executer_resultat(const std::string& commande);
+
 // Suivi des commandes incomplètes du thread courant (une analyse tourne dans un seul thread) :
 // remise à zéro au début de l'analyse, lecture à la fin.
 void   suivi_commandes_remettre_a_zero();
 size_t suivi_commandes_incompletes();
+
+// Observateur des commandes lancées par executer() et executer_binaire() dans le thread courant
+// (pour le journal du rapport complet). Un observateur vide arrête l'observation.
+using ObservateurCommandes = std::function<void(const std::string& commande, const ResultatCommande& r, bool binaire,
+                                                std::chrono::system_clock::time_point debut,
+                                                std::chrono::system_clock::time_point fin)>;
+void observer_commandes(ObservateurCommandes observateur);
 
 // Retire les espaces / retours à la ligne au début et à la fin
 std::string nettoyer(const std::string& s);
@@ -58,6 +77,13 @@ std::filesystem::path dossier_programme();
 
 // Contenu complet d'un fichier ("" s'il n'existe pas)
 std::string lire_fichier(const std::filesystem::path& chemin);
+
+// Crée `chemin` et y écrit `contenu`, lisible par son seul propriétaire (0600 dès la création).
+// Échoue si le fichier existe déjà (jamais d'écrasement, O_EXCL) ou si c'est un lien.
+bool ecrire_fichier_exclusif(const std::filesystem::path& chemin, const std::string& contenu, std::string& erreur);
+
+// Crée le dossier `chemin` (0700). Échoue s'il existe déjà. Le dossier parent doit exister.
+bool creer_dossier_exclusif(const std::filesystem::path& chemin, std::string& erreur);
 
 // Télécharge `url` dans `destination` avec curl (fichier temporaire puis renommage)
 bool telecharger(const std::string& url, const std::filesystem::path& destination);

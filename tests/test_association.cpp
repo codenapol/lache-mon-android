@@ -63,7 +63,7 @@ namespace
         verifier(!association::code_valide(";reboot"), "injection courte");
         verifier(!association::code_valide("$(id)1"), "substitution de commande");
         verifier(!association::code_valide("\xd9\xa1\xd9\xa2\xd9\xa3"), "chiffres arabes-indiens (non ASCII)");
-        verifier(!association::code_valide(std::string("123\0456", 7)), "caractère nul");
+        verifier(!association::code_valide(std::string("123\0" "456", 7)), "caractère nul");
     }
 
     void tests_succes()

@@ -39,12 +39,15 @@
 #include "analyse.h"        // analyse du téléphone (InfosAppareil, detection_info)
 #include "catalogue_apps.h" // applications connues (nom_de, alternative_de)
 #include "decouverte.h"   // découverte automatique du port du débogage sans fil
+#include "modeles_telephone.h" // modèles reconnus et leur photo
+#include "generation.h"   // rapport complet : collecte, dossier de preuve, horodatage
 #include "rapport.h"      // rapports d'analyse (PDF ou HTML)
 #include "rapport_analyse.h" // contenu du rapport basique
 #include "outils.h"   // executer, nettoyer, paquet_valide
 #include "securite.h" // détection de logiciels espions
 #include "uad.h"      // liste de debloat UAD-ng
 #include "usb.h"      // téléphones branchés en USB
+#include "version.h"  // numéro de version du programme
 
 // Action demandée par un clic dans une liste
 enum TypeAction { AUCUNE, DESACTIVER, DESINSTALLER, REACTIVER, REINSTALLER, REMPLACER };
@@ -373,7 +376,18 @@ void afficher_securite(ImFont* police_grasse, const RapportSecurite& r, Action& 
     else
     {
         titre_section(police_grasse, "Sécurité", 0);
-        if (r.indicateurs_verifies > 0)
+        if (r.indicateurs_verifies > 0 && !r.non_verifies.empty())
+        {
+            std::string non_faites;
+            for (const std::string& c : r.non_verifies)
+                non_faites += (non_faites.empty() ? "" : ", ") + c;
+            ImGui::PushTextWrapPos(0.0f);
+            ImGui::TextColored(COULEUR_ALERTE, "Aucun logiciel espion connu parmi ce qui a pu être vérifié : "
+                                               "recherche incomplète, impossible de conclure");
+            ImGui::TextDisabled("Non vérifié : %s. Relance l'analyse.", non_faites.c_str());
+            ImGui::PopTextWrapPos();
+        }
+        else if (r.indicateurs_verifies > 0)
             ImGui::TextColored(COULEUR_OK, "Aucun logiciel espion connu détecté");
         else
             ImGui::TextColored(COULEUR_ALERTE, "Télécharge la base anti-espions pour lancer la recherche");
@@ -424,41 +438,156 @@ void afficher_securite(ImFont* police_grasse, const RapportSecurite& r, Action& 
     }
 }
 
-// ================== Photos des modèles ==================
-
-// Un modèle = une photo dans "photo de telephone/" + des mots-clés pour le reconnaître
-struct ModeleTel
-{
-    const char* nom;      // affiché dans le menu déroulant
-    const char* fichier;  // BMP 32 bits (avec transparence)
-    std::vector<const char*> cles; // comparés au modèle / nom commercial (sans majuscules)
-};
-
-// Le premier est le modèle par défaut (utilisé si aucun autre ne correspond)
-const std::vector<ModeleTel> CATALOGUE = {
-    {"Ulefone Armor 22",   "telephone.bmp",  {"armor 22"}},
-    {"Google Pixel 6",     "pixel_6.bmp",    {"pixel 6"}},
-    {"Google Pixel 11",    "pixel_11.bmp",   {"pixel 11"}},
-    {"Samsung Galaxy S26", "galaxy_s26.bmp", {"galaxy s26"}},
-};
-
-
-// "pixel 6" doit reconnaître "Pixel 6" et "Pixel 6a", mais pas "Pixel 60"
-// Fenêtre « Générer un rapport » : type (basique, complet bientôt) et format (PDF, HTML)
+// Fenêtre « Générer un rapport » : type (basique ou complet), format du basique (PDF, HTML),
+// saisie du rapport complet. Le rapport complet est généré dans un thread.
 struct ChoixRapport
 {
+    int         type = 0;        // 0 = basique, 1 = complet
     int         format = 0;      // 0 = PDF (par défaut), 1 = HTML
     std::string message;         // résultat de la dernière génération
     bool        reussi = false;
+
+    // Rapport complet (saisie gardée tant que le programme tourne)
+    rapport_complet::Saisie saisie;
+    collecte::Options       options;
+    std::string             destination;  // dossier où créer le dossier de preuve
+    int                     horodatage = 0; // 0 = heure système (non certifiée), 1 = serveur RFC 3161
+    std::string             url_horodatage;
+
+    // Génération en cours : protégé par `verrou` (écrit par le thread, lu par l'interface)
+    std::mutex        verrou;
+    std::thread       thread;
+    std::atomic<bool> en_cours{false};
+    std::string       progres;
+    bool              termine = false;
+    generation::Bilan bilan;
 };
 
-void fenetre_rapport(ImFont* police_grasse, const InfosAppareil& infos, ChoixRapport& choix)
+// Une ligne de saisie : libellé au-dessus, champ sur toute la largeur
+bool champ_texte(const char* libelle, const char* id, std::string& valeur, const char* indice = "")
+{
+    ImGui::TextUnformatted(libelle);
+    ImGui::SetNextItemWidth(-1);
+    return ImGui::InputTextWithHint(id, indice, &valeur);
+}
+
+void saisie_rapport_complet(ImFont* police_grasse, ChoixRapport& choix)
+{
+    rapport_complet::Saisie& s = choix.saisie;
+    auto titre = [&](const char* t)
+    {
+        ImGui::Dummy(ImVec2(0, 4));
+        if (police_grasse) ImGui::PushFont(police_grasse);
+        ImGui::TextUnformatted(t);
+        if (police_grasse) ImGui::PopFont();
+    };
+
+    titre("Cadre de l'examen");
+    ImGui::Checkbox("Ce téléphone est celui de la personne qui demande l'examen", &s.telephone_du_demandeur);
+    ImGui::TextDisabled("Examiner le téléphone d'une autre personne à son insu est une infraction : "
+                        "le programme ne le permet pas.");
+    ImGui::Checkbox("La/le titulaire a donné son consentement écrit", &s.consentement);
+    champ_texte("Date du consentement", "##date_consentement", s.date_consentement, "28/11/2026");
+    ImGui::Checkbox("Je déclare n'avoir aucun lien avec les parties", &s.independance);
+    ImGui::Checkbox("Le débogage a été activé par la/le titulaire pour l'examen", &s.debogage_active_pour_examen);
+
+    titre("Examinateur et dossier");
+    champ_texte("Examinateur (nom, prénom)", "##examinateur", s.examinateur);
+    champ_texte("Fonction et organisme", "##qualite", s.qualite, "bénévole formé·e, association...");
+    champ_texte("Demandeur", "##demandeur", s.demandeur, "la/le titulaire du téléphone");
+    champ_texte("Numéro de dossier", "##reference", s.reference, "LMA-2026-0042");
+    champ_texte("Objet de l'examen", "##objet", s.objet, "rechercher un logiciel espion et dater son installation");
+    champ_texte("Lieu", "##lieu", s.lieu);
+    champ_texte("Version du rapport", "##version", s.version, "1.0");
+    champ_texte("Remplace (correction d'un rapport précédent)", "##remplace", s.remplace, "LMA-2026-0042 version 1.0");
+
+    titre("Téléphone");
+    ImGui::TextUnformatted("État à la réception");
+    ImGui::InputTextMultiline("##etat_reception", &s.etat_reception, ImVec2(-1, ImGui::GetTextLineHeight() * 3));
+    champ_texte("IMEI relevé avec *#06# (si le programme ne peut pas le lire)", "##imei", s.imei_manuel);
+
+    titre("Chaîne de possession");
+    int a_retirer = -1;
+    for (size_t k = 0; k < s.possession.size(); ++k)
+    {
+        rapport_complet::Possession& p = s.possession[k];
+        ImGui::PushID((int)k);
+        const float l = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x * 4 - 70) / 4;
+        ImGui::SetNextItemWidth(l); ImGui::InputTextWithHint("##date", "date et heure", &p.date); ImGui::SameLine();
+        ImGui::SetNextItemWidth(l); ImGui::InputTextWithHint("##de", "de", &p.de); ImGui::SameLine();
+        ImGui::SetNextItemWidth(l); ImGui::InputTextWithHint("##a", "à", &p.a); ImGui::SameLine();
+        ImGui::SetNextItemWidth(l); ImGui::InputTextWithHint("##motif", "motif", &p.motif); ImGui::SameLine();
+        if (ImGui::Button("Retirer", ImVec2(70, 0)))
+            a_retirer = (int)k;
+        ImGui::PopID();
+    }
+    if (a_retirer >= 0)
+        s.possession.erase(s.possession.begin() + a_retirer);
+    if (s.possession.size() < 20 && ImGui::Button("Ajouter une remise du téléphone"))
+        s.possession.push_back({});
+
+    titre("Collectes sensibles (désactivées par défaut)");
+    ImGui::TextDisabled("Elles exposent la vie privée de la/du titulaire. Ne les coche qu'avec son accord explicite : "
+                        "l'accord sera noté dans le rapport.");
+    collecte::Options& o = choix.options;
+    ImGui::Checkbox("Utilisation des applis (usagestats)", &o.usagestats);
+    ImGui::Checkbox("Localisation (location)", &o.localisation);
+    ImGui::Checkbox("Réseaux Wi-Fi (wifi)", &o.wifi);
+    ImGui::Checkbox("Comptes (account)", &o.comptes);
+    ImGui::Checkbox("Bases de données des applis (dbinfo)", &o.bases);
+    ImGui::Checkbox("Journal système (logcat)", &o.logcat);
+    ImGui::Checkbox("Rapport de bogue complet (bugreport, plusieurs minutes)", &o.bugreport);
+
+    titre("Dossier de preuve");
+    champ_texte("Créer le dossier de preuve dans", "##destination", choix.destination);
+    ImGui::TextDisabled("Un dossier neuf y est créé (fichiers lisibles par toi seul, jamais écrasés). "
+                        "Une clé USB convient.");
+
+    titre("Horodatage");
+    ImGui::RadioButton("Heure système du PC (non certifiée)", &choix.horodatage, 0);
+    ImGui::RadioButton("Serveur d'horodatage RFC 3161", &choix.horodatage, 1);
+    if (choix.horodatage == 1)
+    {
+        champ_texte("Adresse du serveur", "##url_tsa", choix.url_horodatage, "https://...");
+        ImGui::TextDisabled("Seule l'empreinte SHA-256 de hashes.csv est envoyée à ce serveur. Fait par un prestataire "
+                            "qualifié, l'horodatage a une présomption d'exactitude (eIDAS, article 41). "
+                            "En cas d'échec, l'heure système est notée.");
+    }
+}
+
+void fenetre_rapport(ImFont* police_grasse, const InfosAppareil& infos, ChoixRapport& choix,
+                     const std::string& cible, bool telephone_occupe, const std::vector<std::string>& actions_session)
 {
     ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-    ImGui::SetNextWindowSize(ImVec2(460, 0));
+    ImGui::SetNextWindowSize(ImVec2(choix.type == 1 ? 640.0f : 460.0f, 0));
     if (!ImGui::BeginPopupModal("Rapport", nullptr,
             ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove))
         return;
+
+    // Fin de la génération du rapport complet (thread) : on récupère le bilan
+    const bool en_cours = choix.en_cours;
+    std::string progres;
+    {
+        std::lock_guard<std::mutex> garde(choix.verrou);
+        progres = choix.progres;
+        if (choix.termine)
+        {
+            choix.termine = false;
+            const generation::Bilan& b = choix.bilan;
+            choix.reussi = b.reussi;
+            if (b.reussi)
+            {
+                choix.message = "Dossier de preuve créé : " + b.dossier.string() + "\nSHA-256 de hashes.csv : " +
+                                b.sha256_hashes + "\nHorodatage : " + b.horodatage;
+                for (const std::string& a : b.avertissements)
+                    choix.message += "\n" + a;
+            }
+            else
+                choix.message = b.erreur;
+        }
+    }
+    if (!en_cours && choix.thread.joinable())
+        choix.thread.join();
 
     if (police_grasse) ImGui::PushFont(police_grasse);
     ImGui::TextUnformatted("Générer un rapport");
@@ -466,56 +595,121 @@ void fenetre_rapport(ImFont* police_grasse, const InfosAppareil& infos, ChoixRap
     ImGui::PushTextWrapPos(0.0f);
 
     // --- Type de rapport ---
-    int type = 0; // seul le rapport basique existe pour l'instant
-    ImGui::RadioButton("Basique", &type, 0);
+    ImGui::BeginDisabled(en_cours);
+    ImGui::RadioButton("Basique", &choix.type, 0);
     ImGui::Indent();
     ImGui::TextDisabled("Résumé de l'analyse : appareil, logiciels espions, accès sensibles, "
                         "réglages, nombre d'applis, et les limites de l'analyse.");
     ImGui::Unindent();
-
-    ImGui::BeginDisabled();
-    ImGui::RadioButton("Complet", &type, 1);
-    ImGui::EndDisabled();
+    ImGui::RadioButton("Complet", &choix.type, 1);
     ImGui::Indent();
-    ImGui::TextDisabled("Pour une analyse par un expert, ou pour servir de pièce à conviction en justice. "
-                        "Bientôt disponible.");
+    ImGui::TextDisabled("Pour une analyse par un expert, ou pour servir de pièce à conviction en justice : "
+                        "nouvelle collecte en lecture seule, dossier de preuve (sorties brutes, empreintes), "
+                        "rapport HTML et PDF.");
     ImGui::Unindent();
+    ImGui::EndDisabled();
 
     ImGui::Dummy(ImVec2(0, 2));
     ImGui::Separator();
 
-    // --- Format ---
-    ImGui::TextDisabled("Format");
-    ImGui::RadioButton("PDF", &choix.format, 0);
-    ImGui::SameLine(0.0f, 24.0f);
-    ImGui::RadioButton("HTML", &choix.format, 1);
-    std::string dossier = rapport::dossier_documents().string(); // affiché avec « ~ » pour le dossier personnel
-    if (const char* home = std::getenv("HOME"); home && *home && dossier.rfind(home, 0) == 0)
-        dossier = "~" + dossier.substr(std::string(home).size());
-    ImGui::TextDisabled("Enregistré dans %s", dossier.c_str());
+    if (choix.type == 0)
+    {
+        // --- Format ---
+        ImGui::TextDisabled("Format");
+        ImGui::RadioButton("PDF", &choix.format, 0);
+        ImGui::SameLine(0.0f, 24.0f);
+        ImGui::RadioButton("HTML", &choix.format, 1);
+        std::string dossier = rapport::dossier_documents().string(); // affiché avec « ~ » pour le dossier personnel
+        if (const char* home = std::getenv("HOME"); home && *home && dossier.rfind(home, 0) == 0)
+            dossier = "~" + dossier.substr(std::string(home).size());
+        ImGui::TextDisabled("Enregistré dans %s", dossier.c_str());
+        if (infos.incomplet)
+            ImGui::TextColored(COULEUR_ALERTE, "L'analyse est incomplète : le rapport le signalera.");
+    }
+    else
+    {
+        if (choix.destination.empty())
+            choix.destination = rapport::dossier_documents().string();
+        const float hauteur = ImGui::GetMainViewport()->Size.y * 0.55f;
+        ImGui::BeginChild("saisie_complet", ImVec2(0, hauteur), ImGuiChildFlags_None);
+        ImGui::BeginDisabled(en_cours);
+        saisie_rapport_complet(police_grasse, choix);
+        ImGui::EndDisabled();
+        ImGui::EndChild();
+        if (en_cours)
+            ImGui::TextColored(COULEUR_OK, "En cours : %s", progres.c_str());
+        else if (telephone_occupe)
+            ImGui::TextColored(COULEUR_ALERTE, "Une action est en cours sur le téléphone : attends qu'elle se termine.");
+    }
 
-    if (infos.incomplet)
-        ImGui::TextColored(COULEUR_ALERTE, "L'analyse est incomplète : le rapport le signalera.");
-    if (!choix.message.empty())
+    if (!choix.message.empty() && !en_cours)
         ImGui::TextColored(choix.reussi ? COULEUR_OK : COULEUR_ALERTE, "%s", choix.message.c_str());
     ImGui::PopTextWrapPos();
     ImGui::Dummy(ImVec2(0, 4));
 
     // --- Boutons ---
     const float l = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x) * 0.5f;
+    ImGui::BeginDisabled(en_cours);
     if (petit_bouton(choix.reussi ? "Fermer" : "Annuler", l))
         ImGui::CloseCurrentPopup();
     ImGui::SameLine();
+    ImGui::BeginDisabled(choix.type == 1 && telephone_occupe);
     if (petit_bouton("Générer", l))
     {
-        std::filesystem::path chemin;
-        std::string erreur;
-        const FormatRapport format = choix.format == 0 ? FormatRapport::PDF : FormatRapport::HTML;
-        choix.reussi = rapport::enregistrer(rapport_basique(infos), format, nom_fichier_rapport(infos), chemin, erreur);
-        // Le dossier est affiché au-dessus : le message ne donne que le nom du fichier
-        choix.message = choix.reussi ? "Rapport enregistré : " + chemin.filename().string() : erreur;
-        std::clog << "[RAPPORT] " << (choix.reussi ? "Rapport enregistré : " + chemin.string() : erreur) << std::endl;
+        if (choix.type == 0)
+        {
+            std::filesystem::path chemin;
+            std::string erreur;
+            const FormatRapport format = choix.format == 0 ? FormatRapport::PDF : FormatRapport::HTML;
+            choix.reussi = rapport::enregistrer(rapport_basique(infos), format, nom_fichier_rapport(infos), chemin, erreur);
+            // Le dossier est affiché au-dessus : le message ne donne que le nom du fichier
+            choix.message = choix.reussi ? "Rapport enregistré : " + chemin.filename().string() : erreur;
+            std::clog << "[RAPPORT] " << (choix.reussi ? "Rapport enregistré : " + chemin.string() : erreur) << std::endl;
+        }
+        else
+        {
+            generation::Demande d;
+            d.cible = cible;
+            d.options = choix.options;
+            d.saisie = choix.saisie;
+            d.destination = choix.destination;
+            d.horodater = choix.horodatage == 1;
+            d.url_horodatage = nettoyer(choix.url_horodatage);
+            d.actions_session = actions_session;
+            d.version_programme = VERSION;
+            std::string erreur;
+            if (!generation::verifier(d, erreur))
+            {
+                choix.reussi = false;
+                choix.message = erreur;
+            }
+            else
+            {
+                if (choix.thread.joinable())
+                    choix.thread.join();
+                choix.message.clear();
+                choix.reussi = false;
+                choix.progres = "préparation";
+                choix.en_cours = true;
+                choix.thread = std::thread([&choix, d]()
+                {
+                    generation::Bilan b = generation::generer(d, [&choix](const std::string& t)
+                    {
+                        std::lock_guard<std::mutex> garde(choix.verrou);
+                        choix.progres = t;
+                    });
+                    {
+                        std::lock_guard<std::mutex> garde(choix.verrou);
+                        choix.bilan = std::move(b);
+                        choix.termine = true;
+                    }
+                    choix.en_cours = false;
+                });
+            }
+        }
     }
+    ImGui::EndDisabled();
+    ImGui::EndDisabled();
     ImGui::EndPopup();
 }
 
@@ -755,30 +949,6 @@ bool fenetre_usb(ImFont* police_grasse, const ListeUsb& liste, bool liste_prete,
     return connecter;
 }
 
-bool contient_cle(const std::string& texte, const std::string& cle)
-{
-    size_t pos = texte.find(cle);
-    while (pos != std::string::npos)
-    {
-        const size_t fin = pos + cle.size();
-        if (fin >= texte.size() || !std::isdigit((unsigned char)texte[fin]))
-            return true;
-        pos = texte.find(cle, pos + 1);
-    }
-    return false;
-}
-
-// Index du modèle correspondant dans CATALOGUE, ou 0 (Ulefone) par défaut
-int trouver_modele(const InfosAppareil& infos)
-{
-    const std::string texte = minuscules(infos.fabricant + " " + infos.modele + " " + infos.nom_commercial);
-    for (size_t i = 0; i < CATALOGUE.size(); ++i)
-        for (const char* cle : CATALOGUE[i].cles)
-            if (contient_cle(texte, cle))
-                return (int)i;
-    return 0;
-}
-
 struct Photo
 {
     GLuint texture = 0;
@@ -801,10 +971,10 @@ Photo texture_rgba(const void* pixels, int l, int h, int pixels_par_ligne)
     return photo;
 }
 
-// Charge un BMP 32 bits en texture OpenGL (texture = 0 si échec)
+// Charge une image (BMP ou PNG, avec transparence) en texture OpenGL (texture = 0 si échec)
 Photo charger_photo(const std::string& chemin)
 {
-    SDL_Surface* brute = SDL_LoadBMP(chemin.c_str());
+    SDL_Surface* brute = IMG_Load(chemin.c_str());
     if (!brute)
     {
         std::cerr << "Image introuvable : " << chemin << std::endl;
@@ -869,6 +1039,7 @@ int main()
     std::string      message_erreur;
     bool             erreur_association = false; // l'échec vient peut-être d'un PC pas encore associé
     std::string      message_action;  // résultat de la dernière action (désactiver, ...)
+    std::vector<std::string> actions_session; // actions qui ont modifié le téléphone (rapport complet)
     std::string      cible_connectee; // "IP:Port" (sans fil) ou numéro de série (USB) de l'appareil connecté
     bool             connexion_usb = false; // l'appareil connecté l'est par câble (protégé par verrou)
     std::thread      travail;
@@ -1010,6 +1181,8 @@ int main()
             std::lock_guard<std::mutex> garde(verrou);
             message_erreur.clear();
             erreur_association = false;
+            if (cible_connectee != cible)
+                actions_session.clear(); // autre téléphone : ses actions ne le concernent pas
             cible_connectee = cible;
             connexion_usb   = cable;
         }
@@ -1299,7 +1472,7 @@ int main()
             if (etat == CONNECTE)
             {
                 std::lock_guard<std::mutex> garde(verrou);
-                modele_detecte = trouver_modele(infos);
+                modele_detecte = trouver_modele(infos.fabricant, infos.modele, infos.nom_commercial);
             }
             const int modele = (modele_choisi >= 0) ? modele_choisi : modele_detecte;
             const Photo& photo = photos[modele];
@@ -1364,8 +1537,10 @@ int main()
             InfosAppareil vue;
             std::string   msg_action, cible, msg_maj;
             bool          par_usb;
+            std::vector<std::string> actions;
             {
                 std::lock_guard<std::mutex> garde(verrou);
+                actions    = actions_session;
                 vue        = infos;
                 msg_action = message_action;
                 cible      = cible_connectee;
@@ -1384,7 +1559,7 @@ int main()
                 choix_rapport.reussi = false;
                 ImGui::OpenPopup("Rapport");
             }
-            fenetre_rapport(police_grasse, vue, choix_rapport);
+            fenetre_rapport(police_grasse, vue, choix_rapport, cible, action_en_cours || maj_en_cours, actions);
             avertissement_incomplet(vue);
 
             ImGui::Dummy(ImVec2(0, 4));
@@ -1751,6 +1926,10 @@ int main()
                             infos = nouvelles;
                         message_action = ok ? action.nom + " : " + verbe
                                             : action.nom + " : échec (" + sortie + ")";
+                        // Le rapport complet déclare chaque action qui a modifié le téléphone
+                        actions_session.push_back(acquisition::heure_utc(std::chrono::system_clock::now()).substr(0, 19) +
+                                                  " UTC, " + action.paquet + " " + verbe + (ok ? "" : " (échec)") +
+                                                  " : " + commande.substr(commande.find(" shell ") + 1));
                     }
                     action_en_cours = false;
                 });
@@ -2014,6 +2193,8 @@ int main()
     SDL_HideWindow(fenetre);
     if (travail.joinable())
         travail.join();
+    if (choix_rapport.thread.joinable())
+        choix_rapport.thread.join();
     if (thread_maj.joinable())
         thread_maj.join();
     if (thread_decouverte.joinable())

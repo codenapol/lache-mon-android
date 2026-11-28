@@ -32,3 +32,14 @@ dist/
 tests/test_usb
 tests/test_association
 tests/test_conseils_espion
+tests/test_acquisition
+tests/test_identification
+tests/test_traces
+tests/test_chronologie
+tests/test_dossier_preuve
+tests/test_rapport
+tests/test_rapport_complet
+tests/test_horodatage
+tests/test_json
+tests/test_modeles
+tests/test_securite
