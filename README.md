@@ -333,8 +333,8 @@ Si [MVT](https://github.com/mvt-project/mvt) est installé, ses propres indicate
 | Modèle | Testeur | Lien |
 |---|---|---|
 | Ulefone Armor 22 | [@codenapol](https://github.com/codenapol) | — |
-| Fairphone 5 (Android 15) | [@mqu](https://github.com/mqu) | [#1](https://github.com/codenapol/lache-mon-android/issues/1#issuecomment-7240211017) |
-| OPPO A54 5G — CPH2195 (Android 13) | [@mqu](https://github.com/mqu) | [#3](https://github.com/codenapol/lache-mon-android/issues/3#issue-6681064699) |
+| Fairphone 5 (Android 15) | [@mqu](https://github.com/mqu) | [#1](https://github.com/codenapol/lache-mon-android/issues/3#issuecomment-7259725779) |
+| OPPO A54 5G (Android 13) | [@mqu](https://github.com/mqu) | [#3](https://github.com/codenapol/lache-mon-android/issues/3#issue-6681064699) |
 | Xiaomi Redmi Note 9 — M2003J15SC (Android 10) | [@mqu](https://github.com/mqu) | [#3](https://github.com/codenapol/lache-mon-android/issues/3#issuecomment-7259045952) |
 
 Vous avez testé l'outil sur un autre téléphone ? Indiquez le modèle dans [l'issue #3](https://github.com/codenapol/lache-mon-android/issues/3).
