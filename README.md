@@ -328,10 +328,22 @@ Si [MVT](https://github.com/mvt-project/mvt) est installé, ses propres indicate
 - Les noms de paquets, adresses et chemins insérés dans les commandes shell sont **validés** (caractères autorisés uniquement).
 - Modèles reconnus pour la photo : Ulefone Armor 22, Google Pixel 6, Google Pixel 11, Samsung Galaxy S26, Fairphone 5. Les autres modèles s'affichent avec la photo par défaut, et un menu déroulant permet d'en choisir une autre.
 
+## 📱 Smartphones testés
+
+| Modèle | Testeur | Lien |
+|---|---|---|
+| Ulefone Armor 22 | [@codenapol](https://github.com/codenapol) | — |
+| Fairphone 5 (Android 15) | [@mqu](https://github.com/mqu) | [#1](https://github.com/codenapol/lache-mon-android/issues/1#issuecomment-7240211017) |
+| OPPO A54 5G — CPH2195 (Android 13) | [@mqu](https://github.com/mqu) | [#3](https://github.com/codenapol/lache-mon-android/issues/3#issue-6681064699) |
+| Xiaomi Redmi Note 9 — M2003J15SC (Android 10) | [@mqu](https://github.com/mqu) | [#3](https://github.com/codenapol/lache-mon-android/issues/3#issuecomment-7259045952) |
+
+Vous avez testé l'outil sur un autre téléphone ? Indiquez le modèle dans [l'issue #3](https://github.com/codenapol/lache-mon-android/issues/3).
+
+
 ## ⚠️ Limites connues
 
 - **Linux uniquement** pour l'instant.
-- **Testé sur un seul téléphone** (Ulefone Armor 22). Les sorties de `dumpsys` varient selon les constructeurs : d'autres modèles peuvent donner des résultats incomplets.
+- **Les sorties de `dumpsys` varient selon les constructeurs :** d'autres modèles peuvent donner des résultats incomplets.
 - **Sans root, une partie des indicateurs est inexploitable** : les quelque 6 800 indicateurs de domaines, d'URL et d'adresses IP concernent surtout les SMS et l'historique de navigation, illisibles via ADB sur un Android récent.
 - La section « Accès sensibles » liste aussi des **applis légitimes** (gestionnaires de mots de passe, blocage d'appels…). Vérifie avant de supprimer.
 - Les descriptions UAD-ng sont **en anglais**.
