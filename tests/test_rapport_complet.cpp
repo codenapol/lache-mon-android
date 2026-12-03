@@ -131,7 +131,7 @@ namespace
         r.present_a_la_fin = true;
         r.recherche_faite = true;
         r.securite.indicateurs_verifies = 1234;
-        r.indicateurs.push_back({"base.stix2", "Collection", std::string(64, 'a'), 1234});
+        r.securite.fichiers_indicateurs.push_back({"base.stix2", "Collection", std::string(64, 'a'), 1234});
         preparer(r);
 
         rapport_complet::Contexte c;
@@ -166,7 +166,6 @@ namespace
             r.interrompue = true;
             r.recherche_faite = false;
             r.securite = RapportSecurite(); // analyse jamais lancée
-            r.indicateurs.clear();
         });
         verifier(!contient(interrompue.tout, "Aucun logiciel espion connu n'a été trouvé"), "interrompue : pas de conclusion négative");
         verifier(!contient(interrompue.tout, "Aucune correspondance avec les indicateurs"), "interrompue : pas d'« aucune correspondance »");
@@ -179,7 +178,7 @@ namespace
         const Rendu sans_base = rendu_sans_detection([](collecte::Resultat& r)
         {
             r.securite.indicateurs_verifies = 0;
-            r.indicateurs.clear();
+            r.securite.fichiers_indicateurs.clear();
         });
         verifier(!contient(sans_base.tout, "Aucun logiciel espion connu n'a été trouvé"), "base vide : pas de conclusion négative");
         egal(sans_base.ok, (size_t)0, "base vide : aucun encadré OK");

@@ -33,6 +33,13 @@ namespace
             return "failed";
         return e.code_retour == 0 ? "completed" : "partial";
     }
+
+    // SHA-256 d'un fichier du PC, ou "" s'il est illisible ou vide (cette empreinte ne prouverait rien)
+    std::string sha256_fichier(const std::string& chemin)
+    {
+        const std::string contenu = lire_fichier(chemin);
+        return contenu.empty() ? "" : empreinte::sha256(contenu);
+    }
 }
 
 namespace collecte
@@ -169,8 +176,8 @@ namespace collecte
         r.imei       = identification::lire_imei(sorties["imei"]);
         r.adb        = identification::lire_version_adb(sorties["adb_version"]);
         if (!r.adb.chemin.empty())
-            r.sha256_adb = empreinte::sha256(lire_fichier(r.adb.chemin));
-        r.sha256_programme = empreinte::sha256(lire_fichier("/proc/self/exe"));
+            r.sha256_adb = sha256_fichier(r.adb.chemin);
+        r.sha256_programme = sha256_fichier("/proc/self/exe");
         if (const char* home = std::getenv("HOME"))
         {
             const std::string cle = nettoyer(lire_fichier(std::string(home) + "/.android/adbkey.pub"));
@@ -240,8 +247,6 @@ namespace collecte
             observer_commandes({});
             r.modules.push_back({"indicateurs", r.securite.non_verifies.empty() ? "completed" : "partial", debut,
                                  acquisition::heure_utc(std::chrono::system_clock::now())});
-            r.indicateurs = securite::fichiers_indicateurs();
-            r.date_indicateurs = securite::date_mise_a_jour();
         }
 
         // Le téléphone répond-il encore à la fin ?

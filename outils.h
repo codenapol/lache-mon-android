@@ -58,6 +58,13 @@ using ObservateurCommandes = std::function<void(const std::string& commande, con
                                                 std::chrono::system_clock::time_point fin)>;
 void observer_commandes(ObservateurCommandes observateur);
 
+// Mode débogage (option --debug) : chaque commande lancée par executer(), executer_resultat() et
+// executer_binaire() est tracée en clair sur std::clog : commande, code de retour, durée, taille
+// et sortie complète (sauf pour executer_binaire, dont seule la taille est donnée).
+// Rien n'est masqué : adresse IP, numéro de série et données du téléphone apparaissent tels quels.
+void activer_debug(bool actif);
+bool debug_actif();
+
 // Retire les espaces / retours à la ligne au début et à la fin
 std::string nettoyer(const std::string& s);
 

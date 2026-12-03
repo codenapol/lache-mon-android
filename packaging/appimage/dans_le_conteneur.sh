@@ -30,6 +30,7 @@ mkdir -p "$BIN" "$DOC"
 
 cp logo.bmp "$BIN/"
 cp -r "photo de telephone" "$BIN/"
+cp -r tuto "$BIN/"
 cp /usr/share/fonts/truetype/noto/NotoSans-Regular.ttf \
    /usr/share/fonts/truetype/noto/NotoSans-Bold.ttf "$BIN/"
 cp /opt/adb/adb "$BIN/"

@@ -19,9 +19,6 @@ void utiliser_adb_embarque();
 // Vérifie que adb est installé et répond
 bool ADB_VERIF();
 
-// L'IP est insérée dans une commande shell : on n'accepte que des caractères sûrs
-bool ip_valide(const std::string& ip);
-
 // Connexion ADB sans fil. Renvoie true si connecté, sinon message d'erreur dans `erreur`.
 bool connexion_adb(const std::string& cible, std::string& erreur);
 

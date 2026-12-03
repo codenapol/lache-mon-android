@@ -325,17 +325,17 @@ namespace rapport_complet
         rp.ajouter(TypeBloc::SOUS_SECTION, "Bases d'indicateurs utilisées");
         if (!r.recherche_faite)
             rp.ajouter(TypeBloc::ALERTE, "La recherche de logiciels espions connus n'a pas été lancée : " + non_concluante + ".");
-        else if (r.indicateurs.empty())
+        else if (r.securite.fichiers_indicateurs.empty())
             rp.ajouter(TypeBloc::ALERTE, "Aucune base d'indicateurs n'était chargée : la recherche de logiciels espions connus n'a pas pu être faite.");
         else
         {
             std::vector<std::vector<std::string>> lignes;
-            for (const FichierIndicateurs& f : r.indicateurs)
+            for (const FichierIndicateurs& f : r.securite.fichiers_indicateurs)
                 lignes.push_back({f.collection, f.nom, std::to_string(f.indicateurs), f.sha256});
             rp.tableau({"Collection", "Fichier", "Indicateurs", "SHA-256 du fichier"}, lignes,
                        {Colonne::TEXTE, Colonne::MONO, Colonne::TEXTE, Colonne::MONO});
             rp.ajouter(TypeBloc::DISCRET, "Indicateurs du projet MVT (Amnesty International, Echap, Citizen Lab...), format STIX2. "
-                                          "Dernière mise à jour : " + ou_inconnu(r.date_indicateurs, "inconnue") +
+                                          "Dernière mise à jour : " + ou_inconnu(r.securite.date_indicateurs, "inconnue") +
                                           " ; l'empreinte de chaque fichier permet de retrouver la version exacte utilisée.");
         }
         rp.ajouter(TypeBloc::SOUS_SECTION, "Collectes sensibles");

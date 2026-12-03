@@ -17,8 +17,10 @@
 #include <cctype>
 #include <cstdio>
 #include <cstdlib>
+#include <atomic>
 #include <fstream>
 #include <iostream>
+#include <mutex>
 #include <sstream>
 
 namespace fs = std::filesystem;
@@ -73,6 +75,37 @@ namespace
                     return true;
         }
         return false;
+    }
+
+    std::atomic<bool> debug{false};
+    std::mutex verrou_debug; // une trace = un bloc, jamais mêlé à celle d'un autre thread
+
+    // Trace d'une commande en mode débogage (rien sinon)
+    void tracer_debug(const std::string& commande, const ResultatCommande& r, bool binaire,
+                      std::chrono::system_clock::time_point debut, std::chrono::system_clock::time_point fin)
+    {
+        if (!debug)
+            return;
+        const long long ms = std::chrono::duration_cast<std::chrono::milliseconds>(fin - debut).count();
+        std::ostringstream trace;
+        trace << "[DEBUG] commande" << (binaire ? " (binaire)" : "") << " : " << commande << "\n"
+              << "[DEBUG]   -> ";
+        if (r.marqueur_recu)
+            trace << "code " << r.code_retour;
+        else
+            trace << "interrompue (marqueur absent)";
+        if (r.coupure_adb)
+            trace << ", appareil injoignable";
+        trace << " en " << ms << " ms (" << r.sortie.size() << " octets)";
+        // Sortie complète, chaque ligne préfixée (sauf binaire : APK, images... illisibles au terminal)
+        if (!binaire && !r.sortie.empty())
+        {
+            std::istringstream lignes(r.sortie);
+            for (std::string ligne; std::getline(lignes, ligne); )
+                trace << "\n[DEBUG]   | " << ligne;
+        }
+        std::lock_guard<std::mutex> garde(verrou_debug);
+        std::clog << trace.str() << std::endl;
     }
 
     // Une commande incomplète est comptée pour l'analyse en cours et notée dans le journal
@@ -145,6 +178,7 @@ ResultatCommande executer_resultat(const std::string& commande)
     ResultatCommande r = executer_avec_marqueur(commande);
     if (observateur_courant)
         observateur_courant(commande, r, false, debut, std::chrono::system_clock::now());
+    tracer_debug(commande, r, false, debut, std::chrono::system_clock::now());
     noter_si_incomplete(commande, r);
     return r;
 }
@@ -160,8 +194,19 @@ std::string executer_binaire(const std::string& commande)
     const ResultatCommande r = executer_binaire_avec_marqueur(commande);
     if (observateur_courant)
         observateur_courant(commande, r, true, debut, std::chrono::system_clock::now());
+    tracer_debug(commande, r, true, debut, std::chrono::system_clock::now());
     noter_si_incomplete(commande, r);
     return r.sortie;
+}
+
+void activer_debug(bool actif)
+{
+    debug = actif;
+}
+
+bool debug_actif()
+{
+    return debug;
 }
 
 std::string nettoyer(const std::string& s)

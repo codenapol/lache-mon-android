@@ -14,7 +14,7 @@
 #include <iterator>
 
 #include "catalogue_apps.h" // nom_de
-#include "securite.h"       // RapportSecurite, date_mise_a_jour
+#include "securite.h"       // RapportSecurite
 #include "uad.h"            // uad::nombre
 
 // Date et heure locales au format « 27/11/2026 à 10:52 » (`pour_fichier` : « 2026-11-27_10h52 »)
@@ -206,9 +206,8 @@ Rapport rapport_basique(const InfosAppareil& infos)
     r.ajouter(TypeBloc::PUCE, "Applications désinstallées pour l'utilisateur : " + std::to_string(infos.desinstallees.size()));
 
     r.ajouter(TypeBloc::SECTION, "Bases utilisées");
-    const std::string date_base = securite::date_mise_a_jour();
     r.ajouter(TypeBloc::PUCE, "Indicateurs de compromission (projet MVT) : " + std::to_string(s.indicateurs_verifies) +
-                              (date_base.empty() ? "" : ", mis à jour le " + date_base));
+                              (s.date_indicateurs.empty() ? "" : ", mis à jour le " + s.date_indicateurs));
     r.ajouter(TypeBloc::PUCE, "Liste de debloat UAD-ng : " + std::to_string(uad::nombre()) + " applis connues");
 
     r.ajouter(TypeBloc::SECTION, "Limites de l'analyse");

@@ -178,6 +178,9 @@ InfosAlternative chercher(const Alternative& alt)
     {
         std::string code;
         infos.trouve = lire_version_fdroid(lire_fichier(fichier_version), infos.version, code);
+        // Le code de version vient du réseau et entre dans un nom de fichier : chiffres seulement
+        if (code.empty() || code.find_first_not_of("0123456789") != std::string::npos)
+            infos.trouve = false;
         // Logo de la version suggérée (une icône "icons-640/*.png" est parfois au format WebP)
         if (infos.trouve)
             charger_logo(dossier_cache() / (paquet + "." + code + ".logo"),

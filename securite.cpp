@@ -554,11 +554,6 @@ std::string date_mise_a_jour()
     return base()->date;
 }
 
-std::vector<FichierIndicateurs> fichiers_indicateurs()
-{
-    return base()->fichiers;
-}
-
 bool menace_connue(const std::string& paquet, Detection& detection)
 {
     const auto b = base();
@@ -591,6 +586,8 @@ RapportSecurite analyser(const std::string& adb, const std::set<std::string>& in
     RapportSecurite rapport;
     const auto b = base();
     rapport.indicateurs_verifies = b->taille();
+    rapport.fichiers_indicateurs = b->fichiers;
+    rapport.date_indicateurs     = b->date;
     std::set<std::string> deja_detectes;
 
     // Une vérification qui n'a pas pu être faite n'est jamais comptée comme « rien trouvé »

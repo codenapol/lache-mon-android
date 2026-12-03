@@ -207,7 +207,18 @@ make
 ```
 
 > [!NOTE]
-> Garde `logo.bmp` et le dossier `photo de telephone/` à côté de l'exécutable : ils sont chargés au démarrage.
+> Garde `logo.bmp` et les dossiers `photo de telephone/` et `tuto/` à côté de l'exécutable : ils sont chargés au démarrage (`tuto/` à la première ouverture du tutoriel).
+
+#### Mode débogage
+
+```bash
+./lache_mon_android --debug   # ou : LACHE_DEBUG=1 ./lache_mon_android
+```
+
+Chaque commande adb est affichée dans le terminal avec son code de retour, sa durée et sa sortie complète (pour les fichiers binaires comme les APK, seulement leur taille).
+
+> [!CAUTION]
+> **Rien n'est masqué** : l'adresse IP, le port, le numéro de série et les données du téléphone apparaissent en clair. Relis le journal avant de le partager, par exemple dans une issue.
 
 #### Tests
 
@@ -225,6 +236,9 @@ Les tests couvrent notamment :
 ## 🚀 Utilisation
 
 ### 1. Activer le débogage sans fil sur le téléphone
+
+> [!TIP]
+> **Pas à pas en vidéo :** clique sur **Lancer le tuto**, sous « Se connecter ». Le tutoriel existe en deux versions : **Sans fil** et **USB** (pour la connexion par câble, bouton **Connexion USB** en haut à droite).
 
 1. **Paramètres → À propos du téléphone** → appuie 7 fois sur **Numéro de build** pour activer les options pour les développeurs.
 2. **Paramètres → Système → Options pour les développeurs → Débogage sans fil** → active-le. Le PC et le téléphone doivent être sur le même Wi-Fi.
@@ -300,6 +314,7 @@ Si [MVT](https://github.com/mvt-project/mvt) est installé, ses propres indicate
 ├── alternatives.cpp / .h     # Alternatives libres : catalogue, version et logo (F-Droid ou éditeur)
 ├── decouverte.cpp / .h       # Découverte automatique du port du débogage sans fil (mDNS, scan, sonde adb)
 ├── association.cpp / .h      # Association du PC au téléphone (adb pair, code à 6 chiffres)
+├── tuto.cpp / .h             # Tutoriel de connexion (sans fil ou USB) : étapes du carrousel
 ├── modeles_telephone.cpp / .h# Modèles reconnus et leur photo
 ├── rapport.cpp / .h          # Mise en page des rapports : PDF (sans bibliothèque) ou HTML
 ├── rapport_analyse.cpp / .h  # Contenu du rapport basique
@@ -314,12 +329,13 @@ Si [MVT](https://github.com/mvt-project/mvt) est installé, ses propres indicate
 ├── generation.cpp / .h       # Enchaînement du rapport complet (collecte → dossier → rapports)
 ├── empreinte.cpp / .h        # SHA-1 et SHA-256 (OpenSSL)
 ├── json.h                    # Mini lecteur JSON strict, sans dépendance
-├── outils.cpp / .h           # Commandes shell (marqueur de fin, code de retour), téléchargement, fichiers
+├── outils.cpp / .h           # Commandes shell (marqueur de fin, code de retour, mode --debug), téléchargement, fichiers
 ├── version.h                 # Numéro de version
 ├── tests/                    # Tests (make test)
 ├── packaging/appimage/       # Construction de l'AppImage (Docker, Ubuntu 20.04)
 ├── imgui/                    # Dear ImGui (sous-module git)
 ├── photo de telephone/       # Photos des modèles reconnus (BMP ou PNG)
+├── tuto/                     # Images de la vidéo du tutoriel (JPEG, 10 images/s)
 ├── logo.bmp                  # Icône de la fenêtre
 └── Makefile
 ```
@@ -333,7 +349,7 @@ Si [MVT](https://github.com/mvt-project/mvt) est installé, ses propres indicate
 | Modèle | Testeur | Lien |
 |---|---|---|
 | Ulefone Armor 22 | [@codenapol](https://github.com/codenapol) | — |
-| Fairphone 5 (Android 15) | [@mqu](https://github.com/mqu) | [#1](https://github.com/codenapol/lache-mon-android/issues/3#issuecomment-7259725779) |
+| Fairphone 5 (Android 15) | [@mqu](https://github.com/mqu) | [#3](https://github.com/codenapol/lache-mon-android/issues/3#issuecomment-7259725779) |
 | OPPO A54 5G (Android 13) | [@mqu](https://github.com/mqu) | [#3](https://github.com/codenapol/lache-mon-android/issues/3#issue-6681064699) |
 | Xiaomi Redmi Note 9 — M2003J15SC (Android 10) | [@mqu](https://github.com/mqu) | [#3](https://github.com/codenapol/lache-mon-android/issues/3#issuecomment-7259045952) |
 
@@ -352,7 +368,7 @@ Vous avez testé l'outil sur un autre téléphone ? Indiquez le modèle dans [l'
 ## 🛣️ Feuille de route
 
 - [x] Bouton « Remplacer » (fiche de l'alternative libre, installation via F-Droid)
-- [ ] Tutoriel intégré (lien « Lancer le tuto »)
+- [x] Tutoriel intégré (lien « Lancer le tuto ») : pas à pas en vidéo, sans fil ou USB
 - [x] Association ADB (`adb pair`) depuis l'interface
 - [x] Avertissement de sécurité avant la suppression d'un logiciel espion détecté
 - [x] Découverte automatique du port du débogage sans fil

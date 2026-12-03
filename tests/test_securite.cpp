@@ -158,6 +158,14 @@ esac
         // Détection par nom toujours faite quand la liste est lue
         const RapportSecurite espion = analyser({}, {"android", "com.espion.connu"});
         verifier(espion.detections.size() == 1 && espion.detections[0].menace == "EspionTest", "espion détecté par son nom");
+
+        // Le rapport décrit la base qui a servi à l'analyse, même si elle est mise à jour ensuite
+        verifier(normal.fichiers_indicateurs.size() == 1 && normal.fichiers_indicateurs[0].nom == "test.stix2" &&
+                 normal.fichiers_indicateurs[0].sha256.size() == 64, "base utilisée décrite dans le rapport");
+        ecrire(dossier / "data" / "lache_mon_android" / "indicateurs" / "zz_ajout.stix2", R"({"type":"bundle","objects":[]})");
+        securite::charger_indicateurs();
+        egal(normal.fichiers_indicateurs.size(), (size_t)1, "mise à jour après l'analyse : rapport inchangé");
+        egal(analyser({}).fichiers_indicateurs.size(), (size_t)2, "analyse suivante : nouvelle base");
     }
 }
 

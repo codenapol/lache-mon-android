@@ -167,8 +167,11 @@ InfosAppareil detection_info(const std::string& cible)
     std::set<std::string> desactives= lister_paquets(adb + "shell pm list packages -d", &lue[2]);  // installés + désactivés
     std::set<std::string> tous      = lister_paquets(adb + "shell pm list packages -u", &lue[3]);  // + désinstallés
     // Le paquet « android » (le système) est toujours installé et activé : s'il manque, la liste est fausse
-    const bool listes_lues = lue[0] && lue[1] && lue[2] && lue[3] &&
-                             installes.count("android") && actifs.count("android") && tous.count("android");
+    const bool installes_lus  = lue[0] && installes.count("android");
+    const bool actifs_lus     = lue[1] && actifs.count("android");
+    const bool desactives_lus = lue[2];
+    const bool tous_lus       = lue[3] && tous.count("android");
+    const bool listes_lues    = installes_lus && actifs_lus && desactives_lus && tous_lus;
     infos.actifs        = actifs;
     infos.client_fdroid = client_fdroid(actifs);
 
@@ -204,10 +207,12 @@ InfosAppareil detection_info(const std::string& cible)
     for (const std::string& p : desactives)
         infos.desactivees.push_back(creer_app(p));
 
-    // Applis désinstallées pour l'utilisateur : présentes dans -u mais plus installées
-    for (const std::string& p : tous)
-        if (!installes.count(p))
-            infos.desinstallees.push_back(creer_app(p));
+    // Applis désinstallées pour l'utilisateur : présentes dans -u mais plus installées.
+    // Différence de deux listes : si l'une n'a pas été lue, toutes les applis sembleraient désinstallées.
+    if (installes_lus && tous_lus)
+        for (const std::string& p : tous)
+            if (!installes.count(p))
+                infos.desinstallees.push_back(creer_app(p));
 
     trier(infos.bloatwares);
     trier(infos.avancees);

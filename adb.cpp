@@ -8,14 +8,13 @@
 
 #include "adb.h"
 
-#include <cctype>
 #include <cstdlib>
 #include <iostream>
 #include <unistd.h> // access
 
 #include <SDL2/SDL.h> // SDL_GetBasePath
 
-#include "outils.h" // executer, nettoyer
+#include "outils.h" // executer, nettoyer, debug_actif
 
 // Dossier de l'exécutable (avec "/" final), ou "" si inconnu. Dans une AppImage : .../usr/bin/
 std::string dossier_executable()
@@ -53,22 +52,13 @@ bool ADB_VERIF()
     if (resultat == 0)
     {
         std::clog << "[ADB-VERIF] adb est installé." << std::endl;
+        if (debug_actif())
+            executer("adb version"); // version et emplacement de l'adb utilisé, tracés par --debug
         return true;
     }
 
     std::cerr << "[ADB-VERIF] adb est introuvable ! Installe-le avec : sudo apt install adb" << std::endl;
     return false;
-}
-
-// L'IP est insérée dans une commande shell : on n'accepte que des caractères sûrs
-bool ip_valide(const std::string& ip)
-{
-    if (ip.empty())
-        return false;
-    for (char ch : ip)
-        if (!(std::isalnum((unsigned char)ch) || ch == '.' || ch == '-' || ch == ':'))
-            return false;
-    return true;
 }
 
 // Connexion ADB sans fil. Renvoie true si connecté, sinon message d'erreur dans `erreur`.

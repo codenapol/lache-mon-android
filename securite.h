@@ -72,7 +72,10 @@ struct RapportSecurite
     std::vector<Trace>       traces;
     std::vector<AppSensible> a_surveiller;
     std::vector<std::string> alertes;        // réglages affaiblis, root, bootloader...
-    size_t indicateurs_verifies = 0;         // taille de la base au moment de l'analyse
+    // Base d'indicateurs qui a servi à l'analyse (une mise à jour ultérieure ne la change pas)
+    size_t indicateurs_verifies = 0;                     // nombre d'indicateurs
+    std::vector<FichierIndicateurs> fichiers_indicateurs; // fichiers chargés, avec leur SHA-256
+    std::string date_indicateurs;                        // dernière mise à jour ("" si inconnue)
     std::vector<EmpreinteApk> empreintes_apk; // APK des applis tierces (si la base a des empreintes)
 
     // Vérifications qui n'ont pas pu être faites (commande en échec sur le téléphone, sortie
@@ -124,9 +127,6 @@ namespace securite
 
     // Date de la dernière mise à jour (vide si jamais téléchargée)
     std::string date_mise_a_jour();
-
-    // Fichiers de la base actuellement chargée, avec leur SHA-256 (pour le rapport complet)
-    std::vector<FichierIndicateurs> fichiers_indicateurs();
 
     // Le nom de paquet est-il celui d'un logiciel espion connu ? (pour un paquet désinstallé)
     bool menace_connue(const std::string& paquet, Detection& detection);

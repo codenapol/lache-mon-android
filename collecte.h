@@ -90,8 +90,6 @@ namespace collecte
 
         bool recherche_faite = false;           // securite::analyser a été lancé (pas si la collecte a été coupée avant)
         RapportSecurite securite;
-        std::vector<FichierIndicateurs> indicateurs;
-        std::string date_indicateurs;
 
         // Résultat de chaque étape, pour acquisition.json : nom, statut, début, fin
         struct Module { std::string nom, statut, debut, fin; };

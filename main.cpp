@@ -25,6 +25,8 @@
 #include <cctype>
 #include <chrono>
 #include <cstdio>
+#include <fstream>
+#include <iterator>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -45,6 +47,7 @@
 #include "rapport_analyse.h" // contenu du rapport basique
 #include "outils.h"   // executer, nettoyer, paquet_valide
 #include "securite.h" // détection de logiciels espions
+#include "tuto.h"     // tutoriel de connexion (étapes en carrousel)
 #include "uad.h"      // liste de debloat UAD-ng
 #include "usb.h"      // téléphones branchés en USB
 #include "version.h"  // numéro de version du programme
@@ -990,6 +993,222 @@ Photo charger_photo(const std::string& chemin)
     return photo;
 }
 
+// ================== Fenêtre « Tutoriel » ==================
+
+// Images de la vidéo du tuto : gardées compressées en mémoire (≈ 3,5 Mo), une seule est décodée
+// à la fois dans une texture réutilisée (une texture par image prendrait plus de 100 Mo).
+struct LecteurTuto
+{
+    std::vector<std::string> images; // JPEG compressés, dans l'ordre
+    bool charge = false;             // dossier déjà lu (une seule fois, à la première ouverture)
+    Photo image;                     // texture de l'image affichée
+    int affichee = -1;               // index de l'image dans la texture (-1 : aucune)
+};
+
+// Lit image_001.jpg, image_002.jpg... jusqu'à la première absente (le tuto s'affiche sans vidéo si aucune)
+void charger_tuto(LecteurTuto& lecteur, const std::string& dossier)
+{
+    lecteur.charge = true;
+    for (int i = 0; i < 1000; ++i)
+    {
+        std::ifstream f(dossier + tuto::nom_image(i), std::ios::binary);
+        if (!f)
+            break;
+        lecteur.images.emplace_back(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
+    }
+    if (lecteur.images.empty())
+        std::cerr << "Images du tuto introuvables : " << dossier << std::endl;
+}
+
+// Décode l'image `index` dans la texture du lecteur si elle n'y est pas déjà
+void preparer_image_tuto(LecteurTuto& lecteur, int index)
+{
+    if (index == lecteur.affichee || index < 0 || index >= (int)lecteur.images.size())
+        return;
+    lecteur.affichee = index; // même en cas d'échec : pas de nouvel essai à chaque image
+    const std::string& jpeg = lecteur.images[index];
+    SDL_Surface* brute = IMG_Load_RW(SDL_RWFromConstMem(jpeg.data(), (int)jpeg.size()), 1);
+    SDL_Surface* rgba = brute ? SDL_ConvertSurfaceFormat(brute, SDL_PIXELFORMAT_ABGR8888, 0) : nullptr;
+    SDL_FreeSurface(brute);
+    if (!rgba)
+    {
+        std::cerr << "Image du tuto illisible : " << tuto::nom_image(index) << std::endl;
+        return;
+    }
+    if (lecteur.image.texture && lecteur.image.l == rgba->w && lecteur.image.h == rgba->h)
+    {
+        glBindTexture(GL_TEXTURE_2D, lecteur.image.texture);
+        glPixelStorei(GL_UNPACK_ROW_LENGTH, rgba->pitch / 4);
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, rgba->w, rgba->h, GL_RGBA, GL_UNSIGNED_BYTE, rgba->pixels);
+        glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+    }
+    else
+    {
+        if (lecteur.image.texture)
+            glDeleteTextures(1, &lecteur.image.texture);
+        lecteur.image = texture_rgba(rgba->pixels, rgba->w, rgba->h, rgba->pitch / 4);
+    }
+    SDL_FreeSurface(rgba);
+}
+
+// Position dans le tuto (modifiée par le thread de l'interface seulement)
+struct EtatTuto
+{
+    tuto::Mode mode = tuto::SANS_FIL;
+    int etape = 0;
+    double temps = 0.0; // secondes de lecture depuis l'arrivée sur l'étape
+    bool pause = false;
+};
+
+// Fenêtre « Tutoriel » : carrousel d'étapes (vidéo à gauche, explication à droite),
+// onglets « Sans fil » / « USB », flèches du clavier pour changer d'étape
+void fenetre_tuto(ImFont* police_grasse, EtatTuto& t, LecteurTuto& lecteur)
+{
+    const ImGuiViewport* vp = ImGui::GetMainViewport();
+    ImGui::SetNextWindowPos(vp->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+    ImGui::SetNextWindowSize(ImVec2(std::min(640.0f, vp->Size.x - 40.0f), 0));
+    if (!ImGui::BeginPopupModal("Tutoriel", nullptr,
+            ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove))
+        return;
+
+    const ImGuiStyle& style = ImGui::GetStyle();
+    const ImVec4 accent(0.40f, 0.60f, 0.95f, 1.0f);
+    auto aller_a = [&](int etape)
+    {
+        t.etape = std::clamp(etape, 0, (int)tuto::etapes(t.mode).size() - 1);
+        t.temps = 0.0;
+        t.pause = false;
+    };
+
+    // --- En-tête : titre et choix du mode ---
+    if (police_grasse) ImGui::PushFont(police_grasse);
+    ImGui::TextUnformatted("Connecter ton téléphone");
+    if (police_grasse) ImGui::PopFont();
+    const char* modes[] = {"Sans fil", "USB"};
+    float largeur_modes = style.ItemSpacing.x;
+    for (const char* m : modes)
+        largeur_modes += ImGui::CalcTextSize(m).x + style.FramePadding.x * 3.0f;
+    ImGui::SameLine(ImGui::GetWindowContentRegionMax().x - largeur_modes);
+    for (int m = 0; m < 2; ++m)
+    {
+        if (m > 0)
+            ImGui::SameLine();
+        const bool actif = (t.mode == m);
+        if (actif)
+            ImGui::PushStyleColor(ImGuiCol_Text, accent);
+        if (petit_bouton(modes[m], ImGui::CalcTextSize(modes[m]).x + style.FramePadding.x * 3.0f) && !actif)
+        {
+            t.mode = (tuto::Mode)m;
+            aller_a(0);
+        }
+        if (actif)
+            ImGui::PopStyleColor();
+    }
+    const int nb_etapes = (int)tuto::etapes(t.mode).size();
+    t.etape = std::clamp(t.etape, 0, nb_etapes - 1);
+    const tuto::Etape& e = tuto::etapes(t.mode)[t.etape];
+    ImGui::Dummy(ImVec2(0, 4));
+
+    // --- Vidéo : extrait de l'étape joué en boucle, clic pour pause / lecture ---
+    if (!t.pause)
+        t.temps += ImGui::GetIO().DeltaTime;
+    const float hauteur = std::clamp(vp->Size.y - 280.0f, 200.0f, 420.0f);
+    const float largeur = hauteur * 288.0f / 616.0f; // proportions des images du tuto
+    const int index = tuto::image_a(e, t.temps, (int)lecteur.images.size());
+    preparer_image_tuto(lecteur, index);
+    const ImVec2 coin = ImGui::GetCursorScreenPos();
+    const ImVec2 fin(coin.x + largeur, coin.y + hauteur);
+    ImDrawList* dessin = ImGui::GetWindowDrawList();
+    const float arrondi = 10.0f;
+    if (index >= 0 && lecteur.affichee == index && lecteur.image.texture)
+        dessin->AddImageRounded((ImTextureID)(intptr_t)lecteur.image.texture, coin, fin,
+                                ImVec2(0, 0), ImVec2(1, 1), IM_COL32_WHITE, arrondi);
+    else
+    {
+        dessin->AddRectFilled(coin, fin, ImGui::GetColorU32(ImGuiCol_FrameBg), arrondi);
+        const char* absent = "Vidéo indisponible";
+        const ImVec2 l = ImGui::CalcTextSize(absent);
+        dessin->AddText(ImVec2(coin.x + (largeur - l.x) * 0.5f, coin.y + (hauteur - l.y) * 0.5f),
+                        ImGui::GetColorU32(ImGuiCol_TextDisabled), absent);
+    }
+    ImGui::InvisibleButton("##video_tuto", ImVec2(largeur, hauteur));
+    const bool anime = index >= 0 && e.fin > e.debut;
+    if (anime && ImGui::IsItemClicked())
+        t.pause = !t.pause;
+    if (anime)
+        ImGui::SetItemTooltip(t.pause ? "Clic : reprendre la vidéo" : "Clic : mettre la vidéo en pause");
+    if (anime && t.pause)
+    {
+        const char* pause = "En pause";
+        const ImVec2 l = ImGui::CalcTextSize(pause);
+        const ImVec2 p(coin.x + (largeur - l.x) * 0.5f, fin.y - l.y - 16.0f);
+        dessin->AddRectFilled(ImVec2(p.x - 8, p.y - 4), ImVec2(p.x + l.x + 8, p.y + l.y + 4),
+                              IM_COL32(0, 0, 0, 170), 6.0f);
+        dessin->AddText(p, IM_COL32_WHITE, pause);
+    }
+
+    // --- Explication de l'étape ---
+    ImGui::SameLine(0.0f, style.ItemSpacing.x * 3.0f);
+    ImGui::BeginGroup();
+    ImGui::PushStyleColor(ImGuiCol_Text, accent);
+    ImGui::Text("Étape %d sur %d", t.etape + 1, nb_etapes);
+    ImGui::PopStyleColor();
+    ImGui::PushTextWrapPos(ImGui::GetWindowContentRegionMax().x);
+    if (police_grasse) ImGui::PushFont(police_grasse);
+    ImGui::TextUnformatted(e.titre);
+    if (police_grasse) ImGui::PopFont();
+    ImGui::Dummy(ImVec2(0, 2));
+    ImGui::TextUnformatted(e.texte);
+    ImGui::PopTextWrapPos();
+    ImGui::EndGroup();
+    ImGui::Dummy(ImVec2(0, 6));
+
+    // --- Points du carrousel (cliquables) ---
+    {
+        const float rayon = 4.0f, ecart = 14.0f;
+        const float l = (nb_etapes - 1) * ecart + rayon * 2.0f;
+        const ImVec2 p = ImGui::GetCursorScreenPos();
+        const float x0 = p.x + (ImGui::GetContentRegionAvail().x - l) * 0.5f + rayon;
+        for (int i = 0; i < nb_etapes; ++i)
+        {
+            const ImVec2 centre(x0 + i * ecart, p.y + rayon + 2.0f);
+            ImGui::SetCursorScreenPos(ImVec2(centre.x - ecart * 0.5f, p.y));
+            ImGui::PushID(i);
+            if (ImGui::InvisibleButton("##point", ImVec2(ecart, rayon * 2.0f + 4.0f)))
+                aller_a(i);
+            ImGui::PopID();
+            const bool survol = ImGui::IsItemHovered();
+            dessin->AddCircleFilled(centre, i == t.etape ? rayon + 1.0f : rayon,
+                i == t.etape ? ImGui::GetColorU32(accent)
+                             : ImGui::GetColorU32(survol ? ImGuiCol_Text : ImGuiCol_TextDisabled));
+        }
+        ImGui::SetCursorScreenPos(ImVec2(p.x, p.y + rayon * 2.0f + 4.0f));
+        ImGui::Dummy(ImVec2(0, 4));
+    }
+
+    // --- Boutons : Fermer | Précédent | Suivant (ou Terminer) ---
+    const float l = (ImGui::GetContentRegionAvail().x - style.ItemSpacing.x * 2.0f) / 3.0f;
+    bool fermer = petit_bouton("Fermer", l) || ImGui::IsKeyPressed(ImGuiKey_Escape);
+    ImGui::SameLine();
+    ImGui::BeginDisabled(t.etape == 0);
+    if (petit_bouton("Précédent", l) || (t.etape > 0 && ImGui::IsKeyPressed(ImGuiKey_LeftArrow)))
+        aller_a(t.etape - 1);
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    const bool derniere = (t.etape == nb_etapes - 1);
+    if (petit_bouton(derniere ? "Terminer" : "Suivant", l) ||
+        (!derniere && ImGui::IsKeyPressed(ImGuiKey_RightArrow)))
+    {
+        if (derniere)
+            fermer = true;
+        else
+            aller_a(t.etape + 1);
+    }
+    if (fermer)
+        ImGui::CloseCurrentPopup();
+    ImGui::EndPopup();
+}
+
 // ================== Fenêtre « Remplacer » ==================
 
 // Recherche de version et de logo lancée dans un thread : `infos` n'est lu qu'une fois `finie` à true
@@ -1020,8 +1239,29 @@ void logo_alternative(const Photo& logo, const char* nom, float taille)
                     ImGui::GetColorU32(ImGuiCol_TextDisabled), lettre);
 }
 
-int main()
+int main(int argc, char** argv)
 {
+    // Options de la ligne de commande : --debug seulement (ou LACHE_DEBUG=1)
+    for (int i = 1; i < argc; ++i)
+    {
+        const std::string option = argv[i];
+        if (option == "--debug")
+            activer_debug(true);
+        else
+        {
+            const bool aide = (option == "-h" || option == "--aide" || option == "--help");
+            (aide ? std::cout : std::cerr)
+                << (aide ? "" : "Option inconnue : " + option + "\n")
+                << "Utilisation : " << argv[0] << " [--debug]\n"
+                << "  --debug   détail de chaque commande adb dans le terminal, sorties comprises (rien n'est masqué)\n";
+            return aide ? 0 : 2;
+        }
+    }
+    if (const char* env = std::getenv("LACHE_DEBUG"); env && std::string(env) == "1")
+        activer_debug(true);
+    if (debug_actif())
+        std::clog << "[DEBUG] mode débogage actif : commandes et sorties affichées en clair" << std::endl;
+
     //Variable de base
     std::string IP_Cible{""}; //IP du telephone
     int Port{0};
@@ -1424,9 +1664,11 @@ int main()
 
     // --- Chargement des photos de tous les modèles du catalogue ---
     std::string dossier_photos = "photo de telephone/";
+    std::string dossier_tuto = "tuto/"; // images de la vidéo du tuto, lues à sa première ouverture
     if (char* base = SDL_GetBasePath()) // dossier de l'exécutable
     {
         dossier_photos = std::string(base) + dossier_photos;
+        dossier_tuto   = std::string(base) + dossier_tuto;
         SDL_free(base);
     }
     std::vector<Photo> photos;
@@ -1434,6 +1676,9 @@ int main()
         photos.push_back(charger_photo(dossier_photos + m.fichier));
 
     int modele_choisi = -1; // -1 = automatique (détecté), sinon index dans CATALOGUE
+
+    EtatTuto    tuto_ui;
+    LecteurTuto lecteur_tuto;
 
     // --- Boucle principale ---
     bool en_cours = true;
@@ -1995,7 +2240,9 @@ int main()
 
             ImGui::Dummy(ImVec2(0, 8));
 
-            // Champs reliés directement aux variables IP_Cible et Port
+            // Champs reliés directement aux variables IP_Cible et Port. Figés pendant la découverte :
+            // le port trouvé appartient à l'IP cherchée et remplace celui du champ.
+            ImGui::BeginDisabled(decouverte_en_cours);
             ImGui::TextDisabled("Adresse IP");
             ImGui::SetNextItemWidth(-FLT_MIN);
             ImGui::InputTextWithHint("##ip", "192.168.1.42", &IP_Cible,
@@ -2010,20 +2257,26 @@ int main()
                 if (Port < 0)     Port = 0;
                 if (Port > 65535) Port = 65535;
             }
-            ImGui::SameLine();
-            ImGui::BeginDisabled(IP_Cible.empty() || decouverte_en_cours || etat == CONNEXION_EN_COURS);
-            if (petit_bouton(decouverte_en_cours ? "Recherche..." : texte_decouverte, largeur_decouverte))
+            ImGui::EndDisabled();
+
+            // Même règle pour la découverte, la connexion et l'association : une IPv4 seule, sans
+            // port (sinon « IP:port » collé deviendrait « IP:port:port »). Sinon, fenêtre d'erreur.
+            auto ip_saisie_valide = [&]()
             {
                 if (decouverte::ipv4_valide(IP_Cible))
-                    lancer_decouverte(IP_Cible);
-                else
-                {
-                    titre_erreur_decouverte   = "Adresse IP invalide";
-                    message_erreur_decouverte = "« " + IP_Cible + " » n'est pas une adresse IP valide. "
-                        "Écris l'adresse affichée dans Débogage sans fil, sans le port (exemple : 192.168.1.42).";
-                    ImGui::OpenPopup("Erreur découverte");
-                }
-            }
+                    return true;
+                titre_erreur_decouverte   = "Adresse IP invalide";
+                message_erreur_decouverte = "« " + IP_Cible + " » n'est pas une adresse IP valide. "
+                    "Écris l'adresse affichée dans Débogage sans fil, sans le port (exemple : 192.168.1.42).";
+                ImGui::OpenPopup("Erreur découverte");
+                return false;
+            };
+
+            ImGui::SameLine();
+            ImGui::BeginDisabled(IP_Cible.empty() || decouverte_en_cours || etat == CONNEXION_EN_COURS);
+            if (petit_bouton(decouverte_en_cours ? "Recherche..." : texte_decouverte, largeur_decouverte) &&
+                ip_saisie_valide())
+                lancer_decouverte(IP_Cible);
             ImGui::EndDisabled();
             ImGui::SetItemTooltip("Trouve le port du débogage sans fil à partir de l'adresse IP.");
 
@@ -2061,16 +2314,9 @@ int main()
             // Bouton de connexion : lance adb connect + detection_info dans un thread
             const bool en_connexion = (etat == CONNEXION_EN_COURS);
             ImGui::BeginDisabled(!adb_ok || IP_Cible.empty() || Port == 0 || en_connexion || decouverte_en_cours);
-            if (ImGui::Button(en_connexion ? "Connexion..." : "Se connecter", ImVec2(-FLT_MIN, 0)))
-            {
-                if (!ip_valide(IP_Cible))
-                {
-                    std::lock_guard<std::mutex> garde(verrou);
-                    message_erreur = "Adresse IP invalide.";
-                }
-                else
-                    lancer_connexion(IP_Cible + ":" + std::to_string(Port), false);
-            }
+            if (ImGui::Button(en_connexion ? "Connexion..." : "Se connecter", ImVec2(-FLT_MIN, 0)) &&
+                ip_saisie_valide())
+                lancer_connexion(IP_Cible + ":" + std::to_string(Port), false);
             ImGui::EndDisabled();
 
             // Ouvre la fenêtre « Association » pour l'IP saisie (vérifiée d'abord)
@@ -2078,14 +2324,8 @@ int main()
                                               !decouverte_en_cours && !association_en_cours;
             auto ouvrir_association = [&]()
             {
-                if (!decouverte::ipv4_valide(IP_Cible))
-                {
-                    titre_erreur_decouverte   = "Adresse IP invalide";
-                    message_erreur_decouverte = "« " + IP_Cible + " » n'est pas une adresse IP valide. "
-                        "Écris l'adresse affichée dans Débogage sans fil, sans le port (exemple : 192.168.1.42).";
-                    ImGui::OpenPopup("Erreur découverte");
+                if (!ip_saisie_valide())
                     return;
-                }
                 association_ui = EtatAssociation();
                 association_ui.ip = IP_Cible;
                 demarrer_veille_association(IP_Cible);
@@ -2118,7 +2358,7 @@ int main()
                 }
             }
 
-            // Liens discrets centrés sous le bouton : association, tuto (pas encore fonctionnel)
+            // Liens discrets centrés sous le bouton : association, tuto
             ImGui::Dummy(ImVec2(0, 2));
             const char* texte_association = "Associer ce PC";
             const char* texte_tuto = "Lancer le tuto";
@@ -2135,9 +2375,14 @@ int main()
             ImGui::SameLine(0.0f, ecart_liens);
             if (ImGui::TextLink(texte_tuto))
             {
-                // TODO : lancer le tuto
+                if (!lecteur_tuto.charge)
+                    charger_tuto(lecteur_tuto, dossier_tuto);
+                tuto_ui = EtatTuto(); // toujours depuis le début, en mode sans fil
+                ImGui::OpenPopup("Tutoriel");
             }
+            ImGui::SetItemTooltip("Pas à pas, en vidéo : activer le débogage sans fil ou USB sur le téléphone.");
             ImGui::PopStyleColor();
+            fenetre_tuto(police_grasse, tuto_ui, lecteur_tuto);
 
             // Fenêtre « Association » : port suivi en mDNS (sauf s'il a été saisi), puis résultat d'adb pair
             {
@@ -2215,6 +2460,8 @@ int main()
     for (std::thread& t : threads_recherche)
         if (t.joinable())
             t.join();
+    if (lecteur_tuto.image.texture)
+        glDeleteTextures(1, &lecteur_tuto.image.texture);
     for (Photo& photo : photos)
         if (photo.texture)
             glDeleteTextures(1, &photo.texture);
