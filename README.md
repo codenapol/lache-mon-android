@@ -299,47 +299,6 @@ Si [MVT](https://github.com/mvt-project/mvt) est installé, ses propres indicate
 
 </details>
 
-## 🗂️ Structure du code
-
-```
-.
-├── main.cpp                  # Interface (ImGui) et enchaînement des actions
-├── adb.cpp / .h              # adb embarqué ou système, connexion, commandes sur le téléphone
-├── usb.cpp / .h              # Téléphones branchés en USB (adb devices)
-├── analyse.cpp / .h          # Analyse du téléphone : modèle, applis, sécurité, contrôle final
-├── catalogue_apps.cpp / .h   # Applis connues (bloatwares, applis problématiques)
-├── securite.cpp / .h         # Logiciels espions : indicateurs STIX2, analyse, certificats d'APK, « non vérifié »
-├── conseils_espion.cpp / .h  # Avertissement et contacts avant de supprimer un logiciel espion
-├── uad.cpp / .h              # Téléchargement et lecture de la liste UAD-ng
-├── alternatives.cpp / .h     # Alternatives libres : catalogue, version et logo (F-Droid ou éditeur)
-├── decouverte.cpp / .h       # Découverte automatique du port du débogage sans fil (mDNS, scan, sonde adb)
-├── association.cpp / .h      # Association du PC au téléphone (adb pair, code à 6 chiffres)
-├── tuto.cpp / .h             # Tutoriel de connexion (sans fil ou USB) : étapes du carrousel
-├── modeles_telephone.cpp / .h# Modèles reconnus et leur photo
-├── rapport.cpp / .h          # Mise en page des rapports : PDF (sans bibliothèque) ou HTML
-├── rapport_analyse.cpp / .h  # Contenu du rapport basique
-├── rapport_complet.cpp / .h  # Contenu du rapport complet
-├── collecte.cpp / .h         # Collecte du rapport complet (commandes en lecture seule)
-├── acquisition.cpp / .h      # Journal des commandes : liste fermée, heure UTC, SHA-256 des sorties
-├── identification.cpp / .h   # Identité de l'appareil, écart d'horloge, version d'adb
-├── traces_android.cpp / .h   # Lecture des sorties dumpsys (paquets, batterie, appops…)
-├── chronologie.cpp / .h      # Chronologie des installations, retraits et accès sensibles
-├── dossier_preuve.cpp / .h   # Dossier de preuve : fichiers 0600 sans écrasement, hashes.csv
-├── horodatage.cpp / .h       # Horodatage RFC 3161 de hashes.csv (facultatif)
-├── generation.cpp / .h       # Enchaînement du rapport complet (collecte → dossier → rapports)
-├── empreinte.cpp / .h        # SHA-1 et SHA-256 (OpenSSL)
-├── json.h                    # Mini lecteur JSON strict, sans dépendance
-├── outils.cpp / .h           # Commandes shell (marqueur de fin, code de retour, mode --debug), téléchargement, fichiers
-├── version.h                 # Numéro de version
-├── tests/                    # Tests (make test)
-├── packaging/appimage/       # Construction de l'AppImage (Docker, Ubuntu 20.04)
-├── imgui/                    # Dear ImGui (sous-module git)
-├── photo de telephone/       # Photos des modèles reconnus (BMP ou PNG)
-├── tuto/                     # Images de la vidéo du tutoriel (JPEG, 10 images/s)
-├── logo.bmp                  # Icône de la fenêtre
-└── Makefile
-```
-
 - Les commandes ADB tournent dans un **thread séparé** pour ne pas figer la fenêtre.
 - Les noms de paquets, adresses et chemins insérés dans les commandes shell sont **validés** (caractères autorisés uniquement).
 - Modèles reconnus pour la photo : Ulefone Armor 22, Google Pixel 6, Google Pixel 11, Samsung Galaxy S26, Fairphone 5. Les autres modèles s'affichent avec la photo par défaut, et un menu déroulant permet d'en choisir une autre.
@@ -365,18 +324,6 @@ Vous avez testé l'outil sur un autre téléphone ? Indiquez le modèle dans [l'
 - Les descriptions UAD-ng sont **en anglais**.
 - **Horodatage RFC 3161** : le programme vérifie que le jeton porte bien l'empreinte de `hashes.csv` et son propre nonce, mais **pas la signature de l'autorité**. Conserve le fichier `.tsr` et fais-le vérifier si besoin, par exemple avec `openssl ts -verify`.
 
-## 🛣️ Feuille de route
-
-- [x] Bouton « Remplacer » (fiche de l'alternative libre, installation via F-Droid)
-- [x] Tutoriel intégré (lien « Lancer le tuto ») : pas à pas en vidéo, sans fil ou USB
-- [x] Association ADB (`adb pair`) depuis l'interface
-- [x] Avertissement de sécurité avant la suppression d'un logiciel espion détecté
-- [x] Découverte automatique du port du débogage sans fil
-- [x] Rapport d'analyse basique (PDF ou HTML)
-- [x] Rapport d'analyse complet avec dossier de preuve (expertise, pièce à conviction)
-- [x] Historique des installations et désinstallations (chronologie du rapport complet, traces d'un espion déjà supprimé)
-- [ ] Version Windows
-- [ ] Traduction française des descriptions UAD-ng
 
 ## 📜 Crédits et licences
 
