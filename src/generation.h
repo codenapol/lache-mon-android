@@ -40,7 +40,7 @@ namespace generation
         std::filesystem::path dossier;
         std::string sha256_hashes;             // empreinte de hashes.csv
         std::string horodatage;                // résumé : jeton RFC 3161 ou heure système
-        bool horodatage_certifie = false;
+        bool horodatage_certifie = false;      // jeton RFC 3161 dont la signature a été vérifiée
         std::vector<std::string> avertissements;
     };
 

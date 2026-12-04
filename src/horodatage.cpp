@@ -11,6 +11,7 @@
 #include "outils.h"
 
 #include <openssl/bn.h>
+#include <openssl/err.h>
 #include <openssl/objects.h>
 #include <openssl/rand.h>
 #include <openssl/ts.h>
@@ -72,6 +73,21 @@ namespace
     using Algo     = std::unique_ptr<X509_ALGOR, Liberer<X509_ALGOR, X509_ALGOR_free>>;
     using Entier   = std::unique_ptr<ASN1_INTEGER, Liberer<ASN1_INTEGER, ASN1_INTEGER_free>>;
     using Nombre   = std::unique_ptr<BIGNUM, Liberer<BIGNUM, BN_free>>;
+    using Magasin  = std::unique_ptr<X509_STORE, Liberer<X509_STORE, X509_STORE_free>>;
+    using Verif    = std::unique_ptr<TS_VERIFY_CTX, Liberer<TS_VERIFY_CTX, TS_VERIFY_CTX_free>>;
+
+    // Autorités reconnues par le système. Les chemins par défaut d'OpenSSL ne suffisent pas : l'AppImage
+    // embarque un OpenSSL compilé avec un autre préfixe (/opt/openssl). On ajoute donc les fichiers
+    // habituels des distributions (Debian/Ubuntu/Arch, Fedora/RHEL, openSUSE).
+    void charger_autorites_systeme(X509_STORE* magasin)
+    {
+        X509_STORE_set_default_paths(magasin);
+        for (const char* f : {"/etc/ssl/certs/ca-certificates.crt", "/etc/pki/tls/certs/ca-bundle.crt",
+                              "/etc/ssl/ca-bundle.pem"})
+            if (fs::exists(f))
+                X509_STORE_load_file(magasin, f);
+        ERR_clear_error(); // fichiers absents ou illisibles : sans conséquence ici
+    }
 }
 
 namespace horodatage
@@ -187,6 +203,57 @@ namespace horodatage
         else if (!j.nonce_ok)
             j.erreur = "Le jeton ne reprend pas le nonce de la requête.";
         return j;
+    }
+
+    bool verifier_signature(const std::string& reponse_der, const std::string& requete_der,
+                            const std::string& fichier_ca, std::string& erreur)
+    {
+        const unsigned char* p = (const unsigned char*)requete_der.data();
+        Requete req(d2i_TS_REQ(nullptr, &p, (long)requete_der.size()));
+        p = (const unsigned char*)reponse_der.data();
+        Reponse rep(d2i_TS_RESP(nullptr, &p, (long)reponse_der.size()));
+        Magasin magasin(X509_STORE_new());
+        if (!req || !rep || !magasin)
+        {
+            erreur = "requête ou réponse d'horodatage illisible";
+            return false;
+        }
+        charger_autorites_systeme(magasin.get());
+        if (!fichier_ca.empty() && X509_STORE_load_file(magasin.get(), fichier_ca.c_str()) != 1)
+        {
+            ERR_clear_error();
+            erreur = "certificats de l'autorité illisibles (" + fichier_ca + ")";
+            return false;
+        }
+
+        // Contexte tiré de la requête (empreinte, nonce), plus la signature
+        Verif ctx(TS_REQ_to_TS_VERIFY_CTX(req.get(), nullptr));
+        if (!ctx)
+        {
+            erreur = "vérification impossible à préparer";
+            return false;
+        }
+        TS_VERIFY_CTX_add_flags(ctx.get(), TS_VFY_SIGNATURE);
+#if OPENSSL_VERSION_NUMBER >= 0x30400000L
+        if (TS_VERIFY_CTX_set0_store(ctx.get(), magasin.get()) != 1)
+        {
+            erreur = "vérification impossible à préparer";
+            return false;
+        }
+#else
+        TS_VERIFY_CTX_set_store(ctx.get(), magasin.get());
+#endif
+        magasin.release(); // appartient désormais au contexte
+
+        ERR_clear_error();
+        if (TS_RESP_verify_response(ctx.get(), rep.get()) == 1)
+            return true;
+        const unsigned long code = ERR_peek_last_error();
+        const char* raison = code ? ERR_reason_error_string(code) : nullptr;
+        erreur = std::string("signature non vérifiée : ") + (raison ? raison : "autorité inconnue") +
+                 " (l'autorité n'est peut-être pas reconnue par les certificats du système)";
+        ERR_clear_error();
+        return false;
     }
 
     bool envoyer(const std::string& url, const fs::path& tsq, const fs::path& tsr, std::string& reponse,

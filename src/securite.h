@@ -107,6 +107,7 @@ namespace securite
         inline const std::string ACCESSIBILITE    = "services d'accessibilité";
         inline const std::string NOTIFICATIONS    = "accès aux notifications";
         inline const std::string ADMINISTRATEURS  = "administrateurs de l'appareil";
+        inline const std::string FICHIERS         = "fichiers suspects (stockage partagé, /data/local/tmp)";
         inline const std::string PLAY_PROTECT     = "Google Play Protect";
         inline const std::string APPLIS_INCONNUES = "Analyse des applis inconnues";
         inline const std::string VERIF_ADB        = "Vérification des installations par ADB";

@@ -11,6 +11,7 @@
 #include "empreinte.h"
 #include "outils.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdlib>
 #include <ctime>

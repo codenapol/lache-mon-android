@@ -22,9 +22,8 @@
 
 #include <algorithm>
 #include <atomic>
-#include <cctype>
 #include <chrono>
-#include <cstdio>
+#include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <map>
@@ -61,16 +60,69 @@ struct Action
     std::string nom;
 };
 
-// Titre de section : police grasse + couleur d'accent (style Fossify)
-void titre_section(ImFont* police_grasse, const char* titre, int nombre,
-                   ImVec4 couleur = ImVec4(0.40f, 0.60f, 0.95f, 1.0f))
+// Couleurs de l'interface (un seul accent, style Fossify)
+const ImVec4 COULEUR_ACCENT = ImVec4(0.40f, 0.60f, 0.95f, 1.0f);
+const ImVec4 COULEUR_DANGER = ImVec4(0.90f, 0.45f, 0.45f, 1.0f);
+const ImVec4 COULEUR_ALERTE = ImVec4(0.95f, 0.70f, 0.35f, 1.0f);
+const ImVec4 COULEUR_OK     = ImVec4(0.45f, 0.75f, 0.50f, 1.0f);
+
+// Couleur d'accent avec transparence (sélection, surlignage)
+ImVec4 accent_transparent(float alpha)
+{
+    return ImVec4(COULEUR_ACCENT.x, COULEUR_ACCENT.y, COULEUR_ACCENT.z, alpha);
+}
+
+// Texte en police grasse (police normale si la grasse est absente)
+void texte_gras(ImFont* police_grasse, const std::string& texte)
+{
+    if (police_grasse) ImGui::PushFont(police_grasse);
+    ImGui::TextUnformatted(texte.c_str());
+    if (police_grasse) ImGui::PopFont();
+}
+
+void texte_gras(ImFont* police_grasse, const std::string& texte, const ImVec4& couleur)
+{
+    ImGui::PushStyleColor(ImGuiCol_Text, couleur);
+    texte_gras(police_grasse, texte);
+    ImGui::PopStyleColor();
+}
+
+// Ouvre une fenêtre modale centrée, sans barre de titre, de largeur fixe (hauteur automatique).
+// Renvoie true si elle est ouverte : terminer alors par ImGui::EndPopup().
+bool debut_modale(const char* id, float largeur)
+{
+    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+    ImGui::SetNextWindowSize(ImVec2(largeur, 0));
+    return ImGui::BeginPopupModal(id, nullptr,
+        ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
+}
+
+// Largeur de chaque bouton pour en mettre `nombre` côte à côte sur toute la largeur disponible
+float largeur_boutons(int nombre)
+{
+    return (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x * (nombre - 1)) / nombre;
+}
+
+// Style des titres de section : espace au-dessus, police grasse, couleur ; fermé par fin_titre
+void debut_titre(ImFont* police_grasse, const ImVec4& couleur)
 {
     ImGui::Dummy(ImVec2(0, 6));
     if (police_grasse) ImGui::PushFont(police_grasse);
     ImGui::PushStyleColor(ImGuiCol_Text, couleur);
-    ImGui::Text("%s", titre);
+}
+
+void fin_titre(ImFont* police_grasse)
+{
     ImGui::PopStyleColor();
     if (police_grasse) ImGui::PopFont();
+}
+
+// Titre de section suivi du nombre d'éléments
+void titre_section(ImFont* police_grasse, const char* titre, int nombre, ImVec4 couleur = COULEUR_ACCENT)
+{
+    debut_titre(police_grasse, couleur);
+    ImGui::TextUnformatted(titre);
+    fin_titre(police_grasse);
     ImGui::SameLine();
     ImGui::TextDisabled("%d", nombre);
 }
@@ -81,7 +133,7 @@ void avertissement_incomplet(const InfosAppareil& infos)
     if (!infos.incomplet)
         return;
     ImGui::PushTextWrapPos(0.0f);
-    ImGui::TextColored(ImVec4(0.95f, 0.70f, 0.35f, 1.0f), "Analyse incomplète : %s.", infos.raison_incomplet.c_str());
+    ImGui::TextColored(COULEUR_ALERTE, "Analyse incomplète : %s.", infos.raison_incomplet.c_str());
     ImGui::TextDisabled("Les listes ci-dessous peuvent être fausses ou partielles. "
                         "Déconnecte-toi puis reconnecte le téléphone pour relancer l'analyse.");
     ImGui::PopTextWrapPos();
@@ -122,14 +174,9 @@ bool bouton_entete(const char* texte, float haut_entete)
 // Fenêtre d'erreur modale (même style que la confirmation de désinstallation)
 void fenetre_erreur(ImFont* police_grasse, const char* id, const std::string& titre, const std::string& message)
 {
-    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-    ImGui::SetNextWindowSize(ImVec2(420, 0));
-    if (!ImGui::BeginPopupModal(id, nullptr,
-            ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove))
+    if (!debut_modale(id, 420))
         return;
-    if (police_grasse) ImGui::PushFont(police_grasse);
-    ImGui::TextUnformatted(titre.c_str());
-    if (police_grasse) ImGui::PopFont();
+    texte_gras(police_grasse, titre);
     ImGui::PushTextWrapPos(0.0f);
     ImGui::TextDisabled("%s", message.c_str());
     ImGui::PopTextWrapPos();
@@ -149,7 +196,7 @@ void infobulle_app(const AppTrouvee& app)
     if (!app.description.empty())
         ImGui::TextUnformatted(app.description.c_str());
     if (!app.requis_par.empty())
-        ImGui::TextColored(ImVec4(0.95f, 0.70f, 0.35f, 1.0f), "Nécessaire à : %s", app.requis_par.c_str());
+        ImGui::TextColored(COULEUR_ALERTE, "Nécessaire à : %s", app.requis_par.c_str());
     ImGui::PopTextWrapPos();
     ImGui::EndTooltip();
 }
@@ -157,65 +204,72 @@ void infobulle_app(const AppTrouvee& app)
 // Titre de section repliable (fermé par défaut), même style que titre_section
 bool titre_repliable(ImFont* police_grasse, const char* titre, int nombre, const char* id)
 {
-    ImGui::Dummy(ImVec2(0, 6));
-    if (police_grasse) ImGui::PushFont(police_grasse);
-    ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.40f, 0.60f, 0.95f, 1.0f));
+    debut_titre(police_grasse, COULEUR_ACCENT);
     ImGui::PushStyleColor(ImGuiCol_Header, ImVec4(0, 0, 0, 0));
     const std::string etiquette = std::string(titre) + "  (" + std::to_string(nombre) + ")###" + id;
     const bool ouvert = ImGui::TreeNodeEx(etiquette.c_str(),
         ImGuiTreeNodeFlags_NoTreePushOnOpen | ImGuiTreeNodeFlags_SpanAvailWidth);
-    ImGui::PopStyleColor(2);
-    if (police_grasse) ImGui::PopFont();
+    ImGui::PopStyleColor();
+    fin_titre(police_grasse);
     return ouvert;
 }
 
-// Liste bloatwares / applis problématiques : nom | Remplacer | Désactiver | Désinstaller
-void afficher_liste_apps(const char* id, const std::vector<AppTrouvee>& apps, Action& action)
+// Bouton d'une colonne d'action dans une liste d'applis (rouge si destructif)
+struct BoutonListe
 {
-    if (apps.empty())
-    {
-        ImGui::TextDisabled("Aucune");
-        return;
-    }
+    const char* texte;
+    TypeAction  type;
+    bool        destructif;
+};
+
+const std::vector<BoutonListe> BOUTONS_RETIRER   = {{"Désactiver", DESACTIVER, false}, {"Désinstaller", DESINSTALLER, true}};
+const std::vector<BoutonListe> BOUTONS_REMPLACER = {{"Remplacer", REMPLACER, false},
+                                                    {"Désactiver", DESACTIVER, false}, {"Désinstaller", DESINSTALLER, true}};
+
+// Alternative libre proposée pour une ligne (nullptr : pas de bouton « Remplacer »).
+// Seules les AppTrouvee peuvent en avoir une.
+const std::string* alternative_proposee(const AppTrouvee& app)
+{
+    return app.alternative.empty() ? nullptr : &app.alternative;
+}
+template <typename T>
+const std::string* alternative_proposee(const T&)
+{
+    return nullptr;
+}
+
+// Table d'applis : colonne nom dessinée par `decrire` (qui renvoie le nom de l'action), puis un bouton par colonne
+template <typename T, typename Fonction>
+void table_apps(const char* id, const std::vector<T>& apps, const std::vector<BoutonListe>& boutons,
+                Action& action, Fonction decrire)
+{
     const float marge = ImGui::GetStyle().FramePadding.x;
-    const float l_remplacer   = ImGui::CalcTextSize("Remplacer").x    + marge;
-    const float l_desactiver  = ImGui::CalcTextSize("Désactiver").x   + marge;
-    const float l_desinstaller= ImGui::CalcTextSize("Désinstaller").x + marge;
-
     ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(3, 3));
-    if (ImGui::BeginTable(id, 4, ImGuiTableFlags_SizingStretchProp))
+    if (ImGui::BeginTable(id, 1 + (int)boutons.size(), ImGuiTableFlags_SizingStretchProp))
     {
-        ImGui::TableSetupColumn("nom",          ImGuiTableColumnFlags_WidthStretch);
-        ImGui::TableSetupColumn("remplacer",    ImGuiTableColumnFlags_WidthFixed, l_remplacer);
-        ImGui::TableSetupColumn("desactiver",   ImGuiTableColumnFlags_WidthFixed, l_desactiver);
-        ImGui::TableSetupColumn("desinstaller", ImGuiTableColumnFlags_WidthFixed, l_desinstaller);
+        ImGui::TableSetupColumn("nom", ImGuiTableColumnFlags_WidthStretch);
+        for (const BoutonListe& b : boutons)
+            ImGui::TableSetupColumn(b.texte, ImGuiTableColumnFlags_WidthFixed, ImGui::CalcTextSize(b.texte).x + marge);
 
-        for (const AppTrouvee& app : apps)
+        for (const T& app : apps)
         {
             ImGui::PushID(app.paquet.c_str());
             ImGui::TableNextRow();
-
             ImGui::TableNextColumn();
             ImGui::AlignTextToFramePadding();
-            ImGui::TextUnformatted(app.nom.c_str());
-            infobulle_app(app); // paquet, description UAD-ng, dépendances
+            const std::string nom = decrire(app);
+            const std::string* alternative = alternative_proposee(app);
 
-            ImGui::TableNextColumn();
-            if (!app.alternative.empty())
+            for (const BoutonListe& b : boutons)
             {
-                if (petit_bouton("Remplacer", -FLT_MIN))
-                    action = {REMPLACER, app.paquet, app.nom};
-                ImGui::SetItemTooltip("par %s", app.alternative.c_str());
+                ImGui::TableNextColumn();
+                if (b.type == REMPLACER && !alternative)
+                    continue;
+                if (petit_bouton(b.texte, -FLT_MIN, b.destructif))
+                    action = {b.type, app.paquet, nom};
+                if (b.type == REMPLACER)
+                    ImGui::SetItemTooltip("par %s", alternative->c_str());
             }
-
-            ImGui::TableNextColumn();
-            if (petit_bouton("Désactiver", -FLT_MIN))
-                action = {DESACTIVER, app.paquet, app.nom};
-
-            ImGui::TableNextColumn();
-            if (petit_bouton("Désinstaller", -FLT_MIN, true))
-                action = {DESINSTALLER, app.paquet, app.nom};
-
             ImGui::PopID();
         }
         ImGui::EndTable();
@@ -223,46 +277,24 @@ void afficher_liste_apps(const char* id, const std::vector<AppTrouvee>& apps, Ac
     ImGui::PopStyleVar();
 }
 
-// Liste avec un seul bouton de restauration (Réactiver / Réinstaller)
-void afficher_liste_restauration(const char* id, const std::vector<AppTrouvee>& apps,
-                                 const char* texte_bouton, TypeAction type, Action& action)
+// Liste d'applis de l'analyse (« Aucune » si vide) ; survol du nom : paquet, description UAD-ng, dépendances
+void afficher_liste_apps(const char* id, const std::vector<AppTrouvee>& apps,
+                         const std::vector<BoutonListe>& boutons, Action& action)
 {
     if (apps.empty())
     {
         ImGui::TextDisabled("Aucune");
         return;
     }
-    const float l_bouton = ImGui::CalcTextSize(texte_bouton).x + ImGui::GetStyle().FramePadding.x;
-
-    ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(3, 3));
-    if (ImGui::BeginTable(id, 2, ImGuiTableFlags_SizingStretchProp))
+    table_apps(id, apps, boutons, action, [](const AppTrouvee& app)
     {
-        ImGui::TableSetupColumn("nom",    ImGuiTableColumnFlags_WidthStretch);
-        ImGui::TableSetupColumn("action", ImGuiTableColumnFlags_WidthFixed, l_bouton);
-
-        for (const AppTrouvee& app : apps)
-        {
-            ImGui::PushID(app.paquet.c_str());
-            ImGui::TableNextRow();
-            ImGui::TableNextColumn();
-            ImGui::AlignTextToFramePadding();
-            ImGui::TextUnformatted(app.nom.c_str());
-            infobulle_app(app);
-            ImGui::TableNextColumn();
-            if (petit_bouton(texte_bouton, -FLT_MIN))
-                action = {type, app.paquet, app.nom};
-            ImGui::PopID();
-        }
-        ImGui::EndTable();
-    }
-    ImGui::PopStyleVar();
+        ImGui::TextUnformatted(app.nom.c_str());
+        infobulle_app(app);
+        return app.nom;
+    });
 }
 
 // ================== Sécurité (logiciels espions) ==================
-
-const ImVec4 COULEUR_DANGER  = ImVec4(0.90f, 0.45f, 0.45f, 1.0f);
-const ImVec4 COULEUR_ALERTE  = ImVec4(0.95f, 0.70f, 0.35f, 1.0f);
-const ImVec4 COULEUR_OK      = ImVec4(0.45f, 0.75f, 0.50f, 1.0f);
 
 // Ligne discrète : état de la base d'indicateurs + lien de mise à jour. Renvoie true si clic.
 bool ligne_base_indicateurs(bool maj_en_cours, const std::string& message_maj)
@@ -304,42 +336,6 @@ bool ligne_base_indicateurs(bool maj_en_cours, const std::string& message_maj)
     return clic;
 }
 
-// Liste d'applis avec Désactiver / Désinstaller ; `decrire` dessine la colonne nom
-template <typename T, typename Fonction>
-void table_securite(const char* id, const std::vector<T>& apps, Action& action, Fonction decrire)
-{
-    const float marge = ImGui::GetStyle().FramePadding.x;
-    const float l_desactiver   = ImGui::CalcTextSize("Désactiver").x   + marge;
-    const float l_desinstaller = ImGui::CalcTextSize("Désinstaller").x + marge;
-
-    ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(3, 3));
-    if (ImGui::BeginTable(id, 3, ImGuiTableFlags_SizingStretchProp))
-    {
-        ImGui::TableSetupColumn("nom",          ImGuiTableColumnFlags_WidthStretch);
-        ImGui::TableSetupColumn("desactiver",   ImGuiTableColumnFlags_WidthFixed, l_desactiver);
-        ImGui::TableSetupColumn("desinstaller", ImGuiTableColumnFlags_WidthFixed, l_desinstaller);
-
-        for (const T& app : apps)
-        {
-            ImGui::PushID(app.paquet.c_str());
-            ImGui::TableNextRow();
-            ImGui::TableNextColumn();
-            ImGui::AlignTextToFramePadding();
-            const std::string nom = decrire(app);
-
-            ImGui::TableNextColumn();
-            if (petit_bouton("Désactiver", -FLT_MIN))
-                action = {DESACTIVER, app.paquet, nom};
-            ImGui::TableNextColumn();
-            if (petit_bouton("Désinstaller", -FLT_MIN, true))
-                action = {DESINSTALLER, app.paquet, nom};
-            ImGui::PopID();
-        }
-        ImGui::EndTable();
-    }
-    ImGui::PopStyleVar();
-}
-
 // Section « Sécurité » : logiciels espions connus, accès sensibles, réglages affaiblis
 void afficher_securite(ImFont* police_grasse, const RapportSecurite& r, Action& action)
 {
@@ -350,7 +346,7 @@ void afficher_securite(ImFont* police_grasse, const RapportSecurite& r, Action& 
                       (int)(r.detections.size() + r.traces.size()), COULEUR_DANGER);
 
         // Applis : on peut les désactiver / désinstaller
-        table_securite("##espions", r.detections, action, [](const Detection& d)
+        table_apps("##espions", r.detections, BOUTONS_RETIRER, action, [](const Detection& d)
         {
             ImGui::TextColored(COULEUR_DANGER, "%s", d.menace.c_str());
             ImGui::SetItemTooltip("Paquet : %s\nCorrespondance : %s\nSource : %s",
@@ -408,7 +404,7 @@ void afficher_securite(ImFont* police_grasse, const RapportSecurite& r, Action& 
     if (!r.a_surveiller.empty())
     {
         titre_section(police_grasse, "Accès sensibles à vérifier", (int)r.a_surveiller.size());
-        table_securite("##sensibles", r.a_surveiller, action, [](const AppSensible& a)
+        table_apps("##sensibles", r.a_surveiller, BOUTONS_RETIRER, action, [](const AppSensible& a)
         {
             const std::string nom = nom_de(a.paquet);
             ImGui::TextUnformatted(nom.c_str());
@@ -480,9 +476,7 @@ void saisie_rapport_complet(ImFont* police_grasse, ChoixRapport& choix)
     auto titre = [&](const char* t)
     {
         ImGui::Dummy(ImVec2(0, 4));
-        if (police_grasse) ImGui::PushFont(police_grasse);
-        ImGui::TextUnformatted(t);
-        if (police_grasse) ImGui::PopFont();
+        texte_gras(police_grasse, t);
     };
 
     titre("Cadre de l'examen");
@@ -561,10 +555,7 @@ void saisie_rapport_complet(ImFont* police_grasse, ChoixRapport& choix)
 void fenetre_rapport(ImFont* police_grasse, const InfosAppareil& infos, ChoixRapport& choix,
                      const std::string& cible, bool telephone_occupe, const std::vector<std::string>& actions_session)
 {
-    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-    ImGui::SetNextWindowSize(ImVec2(choix.type == 1 ? 640.0f : 460.0f, 0));
-    if (!ImGui::BeginPopupModal("Rapport", nullptr,
-            ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove))
+    if (!debut_modale("Rapport", choix.type == 1 ? 640.0f : 460.0f))
         return;
 
     // Fin de la génération du rapport complet (thread) : on récupère le bilan
@@ -592,9 +583,7 @@ void fenetre_rapport(ImFont* police_grasse, const InfosAppareil& infos, ChoixRap
     if (!en_cours && choix.thread.joinable())
         choix.thread.join();
 
-    if (police_grasse) ImGui::PushFont(police_grasse);
-    ImGui::TextUnformatted("Générer un rapport");
-    if (police_grasse) ImGui::PopFont();
+    texte_gras(police_grasse, "Générer un rapport");
     ImGui::PushTextWrapPos(0.0f);
 
     // --- Type de rapport ---
@@ -651,7 +640,7 @@ void fenetre_rapport(ImFont* police_grasse, const InfosAppareil& infos, ChoixRap
     ImGui::Dummy(ImVec2(0, 4));
 
     // --- Boutons ---
-    const float l = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x) * 0.5f;
+    const float l = largeur_boutons(2);
     ImGui::BeginDisabled(en_cours);
     if (petit_bouton(choix.reussi ? "Fermer" : "Annuler", l))
         ImGui::CloseCurrentPopup();
@@ -732,10 +721,7 @@ struct EtatAssociation
 // et code à 6 chiffres. Renvoie true quand l'utilisateur lance l'association avec des valeurs valides.
 bool fenetre_association(ImFont* police_grasse, EtatAssociation& a, bool en_cours)
 {
-    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-    ImGui::SetNextWindowSize(ImVec2(460, 0));
-    if (!ImGui::BeginPopupModal("Association", nullptr,
-            ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove))
+    if (!debut_modale("Association", 460))
         return false;
     if (a.fermer)
     {
@@ -744,9 +730,7 @@ bool fenetre_association(ImFont* police_grasse, EtatAssociation& a, bool en_cour
         return false;
     }
 
-    if (police_grasse) ImGui::PushFont(police_grasse);
-    ImGui::TextUnformatted("Associer ce PC au téléphone");
-    if (police_grasse) ImGui::PopFont();
+    texte_gras(police_grasse, "Associer ce PC au téléphone");
     ImGui::PushTextWrapPos(0.0f);
     ImGui::TextDisabled("À faire une seule fois. Sur le téléphone : Options pour les développeurs > "
                         "Débogage sans fil > Associer l'appareil avec un code. Laisse cette fenêtre "
@@ -786,7 +770,7 @@ bool fenetre_association(ImFont* police_grasse, EtatAssociation& a, bool en_cour
     // Pendant l'association (30 s au plus), la fenêtre ne peut pas être fermée : le résultat
     // arrive toujours fenêtre ouverte
     const bool pret = !en_cours && a.port >= 1 && a.port <= 65535 && association::code_valide(a.code);
-    const float l = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x) * 0.5f;
+    const float l = largeur_boutons(2);
     ImGui::BeginDisabled(en_cours);
     if (petit_bouton("Annuler", l))
         ImGui::CloseCurrentPopup();
@@ -811,16 +795,11 @@ bool fenetre_association(ImFont* police_grasse, EtatAssociation& a, bool en_cour
 // contient alors le numéro de série, déjà vérifié par AppareilUsb::connectable.
 bool fenetre_usb(ImFont* police_grasse, const ListeUsb& liste, bool liste_prete, std::string& choisi)
 {
-    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-    ImGui::SetNextWindowSize(ImVec2(460, 0));
-    if (!ImGui::BeginPopupModal("Choix USB", nullptr,
-            ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove))
+    if (!debut_modale("Choix USB", 460))
         return false;
 
     const ImGuiStyle& style = ImGui::GetStyle();
-    if (police_grasse) ImGui::PushFont(police_grasse);
-    ImGui::TextUnformatted("Connexion USB");
-    if (police_grasse) ImGui::PopFont();
+    texte_gras(police_grasse, "Connexion USB");
     ImGui::PushTextWrapPos(0.0f);
     ImGui::TextDisabled("Branche le téléphone par câble, active « Débogage USB » dans les options "
                         "pour les développeurs, puis choisis-le.");
@@ -858,9 +837,9 @@ bool fenetre_usb(ImFont* police_grasse, const ListeUsb& liste, bool liste_prete,
     // Fond de la liste = couleur des champs : la ligne choisie prend l'accent bleu, le survol s'éclaircit
     ImGui::PushStyleColor(ImGuiCol_ChildBg,       style.Colors[ImGuiCol_FrameBg]);
     ImGui::PushStyleColor(ImGuiCol_Border,        ImVec4(0, 0, 0, 0));
-    ImGui::PushStyleColor(ImGuiCol_Header,        ImVec4(0.40f, 0.60f, 0.95f, 0.28f));
+    ImGui::PushStyleColor(ImGuiCol_Header,        accent_transparent(0.28f));
     ImGui::PushStyleColor(ImGuiCol_HeaderHovered, ImVec4(0.29f, 0.29f, 0.31f, 1.0f));
-    ImGui::PushStyleColor(ImGuiCol_HeaderActive,  ImVec4(0.40f, 0.60f, 0.95f, 0.40f));
+    ImGui::PushStyleColor(ImGuiCol_HeaderActive,  accent_transparent(0.40f));
     ImGui::BeginChild("##appareils_usb", ImVec2(0, hauteur_liste), ImGuiChildFlags_Borders);
     if (liste.appareils.empty())
     {
@@ -933,7 +912,7 @@ bool fenetre_usb(ImFont* police_grasse, const ListeUsb& liste, bool liste_prete,
     ImGui::Dummy(ImVec2(0, 4));
 
     // --- Boutons ---
-    const float l = (ImGui::GetContentRegionAvail().x - style.ItemSpacing.x) * 0.5f;
+    const float l = largeur_boutons(2);
     if (petit_bouton("Annuler", l))
     {
         choisi.clear();
@@ -1065,14 +1044,10 @@ struct EtatTuto
 void fenetre_tuto(ImFont* police_grasse, EtatTuto& t, LecteurTuto& lecteur)
 {
     const ImGuiViewport* vp = ImGui::GetMainViewport();
-    ImGui::SetNextWindowPos(vp->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-    ImGui::SetNextWindowSize(ImVec2(std::min(640.0f, vp->Size.x - 40.0f), 0));
-    if (!ImGui::BeginPopupModal("Tutoriel", nullptr,
-            ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove))
+    if (!debut_modale("Tutoriel", std::min(640.0f, vp->Size.x - 40.0f)))
         return;
 
     const ImGuiStyle& style = ImGui::GetStyle();
-    const ImVec4 accent(0.40f, 0.60f, 0.95f, 1.0f);
     auto aller_a = [&](int etape)
     {
         t.etape = std::clamp(etape, 0, (int)tuto::etapes(t.mode).size() - 1);
@@ -1081,9 +1056,7 @@ void fenetre_tuto(ImFont* police_grasse, EtatTuto& t, LecteurTuto& lecteur)
     };
 
     // --- En-tête : titre et choix du mode ---
-    if (police_grasse) ImGui::PushFont(police_grasse);
-    ImGui::TextUnformatted("Connecter ton téléphone");
-    if (police_grasse) ImGui::PopFont();
+    texte_gras(police_grasse, "Connecter ton téléphone");
     const char* modes[] = {"Sans fil", "USB"};
     float largeur_modes = style.ItemSpacing.x;
     for (const char* m : modes)
@@ -1095,7 +1068,7 @@ void fenetre_tuto(ImFont* police_grasse, EtatTuto& t, LecteurTuto& lecteur)
             ImGui::SameLine();
         const bool actif = (t.mode == m);
         if (actif)
-            ImGui::PushStyleColor(ImGuiCol_Text, accent);
+            ImGui::PushStyleColor(ImGuiCol_Text, COULEUR_ACCENT);
         if (petit_bouton(modes[m], ImGui::CalcTextSize(modes[m]).x + style.FramePadding.x * 3.0f) && !actif)
         {
             t.mode = (tuto::Mode)m;
@@ -1150,13 +1123,11 @@ void fenetre_tuto(ImFont* police_grasse, EtatTuto& t, LecteurTuto& lecteur)
     // --- Explication de l'étape ---
     ImGui::SameLine(0.0f, style.ItemSpacing.x * 3.0f);
     ImGui::BeginGroup();
-    ImGui::PushStyleColor(ImGuiCol_Text, accent);
+    ImGui::PushStyleColor(ImGuiCol_Text, COULEUR_ACCENT);
     ImGui::Text("Étape %d sur %d", t.etape + 1, nb_etapes);
     ImGui::PopStyleColor();
     ImGui::PushTextWrapPos(ImGui::GetWindowContentRegionMax().x);
-    if (police_grasse) ImGui::PushFont(police_grasse);
-    ImGui::TextUnformatted(e.titre);
-    if (police_grasse) ImGui::PopFont();
+    texte_gras(police_grasse, e.titre);
     ImGui::Dummy(ImVec2(0, 2));
     ImGui::TextUnformatted(e.texte);
     ImGui::PopTextWrapPos();
@@ -1179,7 +1150,7 @@ void fenetre_tuto(ImFont* police_grasse, EtatTuto& t, LecteurTuto& lecteur)
             ImGui::PopID();
             const bool survol = ImGui::IsItemHovered();
             dessin->AddCircleFilled(centre, i == t.etape ? rayon + 1.0f : rayon,
-                i == t.etape ? ImGui::GetColorU32(accent)
+                i == t.etape ? ImGui::GetColorU32(COULEUR_ACCENT)
                              : ImGui::GetColorU32(survol ? ImGuiCol_Text : ImGuiCol_TextDisabled));
         }
         ImGui::SetCursorScreenPos(ImVec2(p.x, p.y + rayon * 2.0f + 4.0f));
@@ -1187,7 +1158,7 @@ void fenetre_tuto(ImFont* police_grasse, EtatTuto& t, LecteurTuto& lecteur)
     }
 
     // --- Boutons : Fermer | Précédent | Suivant (ou Terminer) ---
-    const float l = (ImGui::GetContentRegionAvail().x - style.ItemSpacing.x * 2.0f) / 3.0f;
+    const float l = largeur_boutons(3);
     bool fermer = petit_bouton("Fermer", l) || ImGui::IsKeyPressed(ImGuiKey_Escape);
     ImGui::SameLine();
     ImGui::BeginDisabled(t.etape == 0);
@@ -1217,6 +1188,12 @@ struct RechercheAlternative
     std::atomic<bool> finie{false};
     InfosAlternative infos;
 };
+
+// Commande shell qui ouvre une adresse sur le téléphone, dans l'appli `paquet` si elle est donnée
+std::string commande_ouvrir_url(const std::string& url, const std::string& paquet = "")
+{
+    return "am start -a android.intent.action.VIEW -d '" + url + "'" + (paquet.empty() ? "" : " -p " + paquet);
+}
 
 // Logo carré : celui de l'appli s'il est chargé, sinon la première lettre du nom sur fond gris
 void logo_alternative(const Photo& logo, const char* nom, float taille)
@@ -1635,7 +1612,7 @@ int main(int argc, char** argv)
     const ImVec4 surface    = ImVec4(0.16f, 0.16f, 0.17f, 1.0f);
     const ImVec4 champ      = ImVec4(0.21f, 0.21f, 0.23f, 1.0f);
     const ImVec4 champ_hov  = ImVec4(0.25f, 0.25f, 0.27f, 1.0f);
-    const ImVec4 accent     = ImVec4(0.40f, 0.60f, 0.95f, 1.0f);
+    const ImVec4 accent     = COULEUR_ACCENT;
     const ImVec4 accent_hov = ImVec4(0.48f, 0.67f, 1.00f, 1.0f);
     const ImVec4 texte      = ImVec4(0.92f, 0.92f, 0.93f, 1.0f);
     const ImVec4 texte_sec  = ImVec4(0.60f, 0.60f, 0.63f, 1.0f);
@@ -1651,7 +1628,7 @@ int main(int argc, char** argv)
     c[ImGuiCol_Button]         = accent;
     c[ImGuiCol_ButtonHovered]  = accent_hov;
     c[ImGuiCol_ButtonActive]   = accent;
-    c[ImGuiCol_TextSelectedBg] = ImVec4(0.40f, 0.60f, 0.95f, 0.35f);
+    c[ImGuiCol_TextSelectedBg] = accent_transparent(0.35f);
     c[ImGuiCol_NavHighlight]   = accent;
     c[ImGuiCol_Separator]      = champ;
     c[ImGuiCol_Header]         = champ;      // éléments sélectionnés (listes, menus)
@@ -1822,7 +1799,7 @@ int main(int argc, char** argv)
                     lancer_mise_a_jour();
 
                 titre_section(police_grasse, "Bloatwares", (int)vue.bloatwares.size());
-                afficher_liste_apps("##bloat", vue.bloatwares, action);
+                afficher_liste_apps("##bloat", vue.bloatwares, BOUTONS_REMPLACER, action);
 
                 // Niveaux UAD-ng plus risqués : repliés par défaut, cachés s'ils sont vides
                 if (!vue.avancees.empty() &&
@@ -1831,7 +1808,7 @@ int main(int argc, char** argv)
                     ImGui::PushTextWrapPos(0.0f);
                     ImGui::TextDisabled("Peut retirer une fonction utile. Lis la description (survol) avant.");
                     ImGui::PopTextWrapPos();
-                    afficher_liste_apps("##avancees", vue.avancees, action);
+                    afficher_liste_apps("##avancees", vue.avancees, BOUTONS_REMPLACER, action);
                 }
                 if (!vue.expertes.empty() &&
                     titre_repliable(police_grasse, "Suppression experte", (int)vue.expertes.size(), "expertes"))
@@ -1840,17 +1817,17 @@ int main(int argc, char** argv)
                     ImGui::TextColored(COULEUR_ALERTE, "Peut casser une partie du système. "
                                        "Préfère « Désactiver » : c'est réversible depuis « Applications désactivées ».");
                     ImGui::PopTextWrapPos();
-                    afficher_liste_apps("##expertes", vue.expertes, action);
+                    afficher_liste_apps("##expertes", vue.expertes, BOUTONS_REMPLACER, action);
                 }
 
                 titre_section(police_grasse, "Applications problématiques", (int)vue.problematiques.size());
-                afficher_liste_apps("##prob", vue.problematiques, action);
+                afficher_liste_apps("##prob", vue.problematiques, BOUTONS_REMPLACER, action);
 
                 titre_section(police_grasse, "Applications désactivées", (int)vue.desactivees.size());
-                afficher_liste_restauration("##desact", vue.desactivees, "Réactiver", REACTIVER, action);
+                afficher_liste_apps("##desact", vue.desactivees, {{"Réactiver", REACTIVER, false}}, action);
 
                 titre_section(police_grasse, "Applications désinstallées", (int)vue.desinstallees.size());
-                afficher_liste_restauration("##desinst", vue.desinstallees, "Réinstaller", REINSTALLER, action);
+                afficher_liste_apps("##desinst", vue.desinstallees, {{"Réinstaller", REINSTALLER, false}}, action);
             }
             ImGui::EndDisabled();
             ImGui::EndChild();
@@ -1901,11 +1878,8 @@ int main(int argc, char** argv)
                     ImGui::OpenPopup("Remplacer");
                 }
             }
-            ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-            ImGui::SetNextWindowSize(ImVec2(480, 0));
             bool fenetre_remplacer = false;
-            if (ImGui::BeginPopupModal("Remplacer", nullptr,
-                    ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove))
+            if (debut_modale("Remplacer", 480))
             {
                 fenetre_remplacer = true;
                 const Alternative* alt = fiche_alternative(alternative_de(a_remplacer.paquet));
@@ -1963,9 +1937,7 @@ int main(int argc, char** argv)
                     ImGui::Separator();
 
                     // --- Étape 1 : installer l'alternative ---
-                    if (police_grasse) ImGui::PushFont(police_grasse);
-                    ImGui::Text("1. Installer %s", alt->nom);
-                    if (police_grasse) ImGui::PopFont();
+                    texte_gras(police_grasse, "1. Installer " + std::string(alt->nom));
 
                     ImGui::PushTextWrapPos(0.0f);
                     ImGui::BeginDisabled(telephone_en_cours);
@@ -1984,15 +1956,14 @@ int main(int argc, char** argv)
                                             "depuis son site officiel, qui s'ouvre sur le téléphone.");
                         if (ImGui::Button("Ouvrir le site officiel", ImVec2(-FLT_MIN, 0)))
                             lancer_sur_telephone(cible,
-                                "am start -a android.intent.action.VIEW -d '" + std::string(alt->page_officielle) + "'",
+                                commande_ouvrir_url(alt->page_officielle),
                                 "Site ouvert sur le téléphone.");
                     }
                     else if (fdroid_installe && paquet_valide(client))
                     {
                         if (ImGui::Button("Ouvrir dans F-Droid", ImVec2(-FLT_MIN, 0)))
                             lancer_sur_telephone(cible,
-                                "am start -a android.intent.action.VIEW -d 'market://details?id=" + paquet_alt +
-                                "' -p " + client,
+                                commande_ouvrir_url("market://details?id=" + paquet_alt, client),
                                 "Fiche ouverte dans F-Droid : appuie sur « Installer » sur le téléphone.");
                         ImGui::TextDisabled("F-Droid installe l'appli et la tient à jour.");
                     }
@@ -2003,7 +1974,7 @@ int main(int argc, char** argv)
                                             "et la tient à jour.", alt->nom);
                         if (ImGui::Button("Installer F-Droid", ImVec2(-FLT_MIN, 0)))
                             lancer_sur_telephone(cible,
-                                "am start -a android.intent.action.VIEW -d '" + std::string(URL_APK_FDROID) + "'",
+                                commande_ouvrir_url(URL_APK_FDROID),
                                 "Téléchargement lancé : ouvre F-Droid.apk sur le téléphone et "
                                 "autorise l'installation si Android le demande.");
                     }
@@ -2021,9 +1992,7 @@ int main(int argc, char** argv)
                     ImGui::Separator();
 
                     // --- Étape 2 : retirer l'appli d'origine ---
-                    if (police_grasse) ImGui::PushFont(police_grasse);
-                    ImGui::Text("2. Retirer %s", a_remplacer.nom.c_str());
-                    if (police_grasse) ImGui::PopFont();
+                    texte_gras(police_grasse, "2. Retirer " + a_remplacer.nom);
                     if (!alternative_installee)
                     {
                         ImGui::PushTextWrapPos(0.0f);
@@ -2032,7 +2001,7 @@ int main(int argc, char** argv)
                         ImGui::PopTextWrapPos();
                     }
 
-                    const float l = (ImGui::GetContentRegionAvail().x - style.ItemSpacing.x) * 0.5f;
+                    const float l = largeur_boutons(2);
                     ImGui::BeginDisabled(occupe);
                     if (petit_bouton("Désactiver", l))
                     {
@@ -2069,14 +2038,9 @@ int main(int argc, char** argv)
                     ImGui::OpenPopup("Avertissement espion");
                 }
             }
-            ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-            ImGui::SetNextWindowSize(ImVec2(420, 0));
-            if (ImGui::BeginPopupModal("Avertissement espion", nullptr,
-                    ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove))
+            if (debut_modale("Avertissement espion", 420))
             {
-                if (police_grasse) ImGui::PushFont(police_grasse);
-                ImGui::TextColored(COULEUR_DANGER, "%s", avertissement_espion.titre.c_str());
-                if (police_grasse) ImGui::PopFont();
+                texte_gras(police_grasse, avertissement_espion.titre, COULEUR_DANGER);
                 ImGui::PushTextWrapPos(0.0f);
                 ImGui::TextUnformatted(avertissement_espion.texte.c_str());
                 ImGui::PopTextWrapPos();
@@ -2088,7 +2052,7 @@ int main(int argc, char** argv)
                 }
                 ImGui::Dummy(ImVec2(0, 4));
 
-                const float l = (ImGui::GetContentRegionAvail().x - style.ItemSpacing.x) * 0.5f;
+                const float l = largeur_boutons(2);
                 if (petit_bouton("Ne pas supprimer", l))
                     ImGui::CloseCurrentPopup();
                 ImGui::SameLine();
@@ -2107,14 +2071,9 @@ int main(int argc, char** argv)
                 action = Action();
                 ImGui::OpenPopup("Confirmer");
             }
-            ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-            ImGui::SetNextWindowSize(ImVec2(420, 0));
-            if (ImGui::BeginPopupModal("Confirmer", nullptr,
-                    ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove))
+            if (debut_modale("Confirmer", 420))
             {
-                if (police_grasse) ImGui::PushFont(police_grasse);
-                ImGui::Text("Désinstaller %s ?", a_confirmer.nom.c_str());
-                if (police_grasse) ImGui::PopFont();
+                texte_gras(police_grasse, "Désinstaller " + a_confirmer.nom + " ?");
                 ImGui::PushTextWrapPos(0.0f);
                 ImGui::TextDisabled("Les données de l'application seront supprimées. "
                                     "Tu pourras la réinstaller depuis « Applications désinstallées ».");
@@ -2123,7 +2082,7 @@ int main(int argc, char** argv)
                 ImGui::PopTextWrapPos();
                 ImGui::Dummy(ImVec2(0, 4));
 
-                const float l = (ImGui::GetContentRegionAvail().x - style.ItemSpacing.x) * 0.5f;
+                const float l = largeur_boutons(2);
                 if (petit_bouton("Annuler", l))
                     ImGui::CloseCurrentPopup();
                 ImGui::SameLine();
@@ -2224,7 +2183,7 @@ int main(int argc, char** argv)
             // Statut adb : affiché seulement en cas de problème
             if (!adb_ok)
             {
-                ImGui::TextColored(ImVec4(0.85f, 0.45f, 0.45f, 1.0f), "adb introuvable");
+                ImGui::TextColored(COULEUR_DANGER, "adb introuvable");
                 ImGui::TextDisabled("Installe-le : sudo apt install adb");
             }
 
@@ -2253,10 +2212,7 @@ int main(int argc, char** argv)
             const float largeur_decouverte = ImGui::CalcTextSize(texte_decouverte).x + style.FramePadding.x * 2.0f;
             ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - largeur_decouverte - style.ItemSpacing.x);
             if (ImGui::InputInt("##port", &Port, 0, 0))
-            {
-                if (Port < 0)     Port = 0;
-                if (Port > 65535) Port = 65535;
-            }
+                Port = std::clamp(Port, 0, 65535);
             ImGui::EndDisabled();
 
             // Même règle pour la découverte, la connexion et l'association : une IPv4 seule, sans
@@ -2344,7 +2300,7 @@ int main(int argc, char** argv)
                 if (!erreur.empty())
                 {
                     ImGui::PushTextWrapPos(0.0f);
-                    ImGui::TextColored(ImVec4(0.85f, 0.45f, 0.45f, 1.0f), "%s", erreur.c_str());
+                    ImGui::TextColored(COULEUR_DANGER, "%s", erreur.c_str());
                     if (proposer_association && !en_connexion)
                     {
                         ImGui::TextDisabled("Première connexion depuis ce PC ? Il doit d'abord être "

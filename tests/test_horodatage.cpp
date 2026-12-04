@@ -10,8 +10,12 @@
 #include "outils_test.h"
 
 #include <openssl/evp.h>
+#include <openssl/pem.h>
 #include <openssl/ts.h>
 #include <openssl/x509v3.h>
+
+#include <cstdio>
+#include <cstdlib>
 
 namespace
 {
@@ -122,6 +126,28 @@ namespace
         verifier(!mauvais_nonce.valide() && !mauvais_nonce.nonce_ok, "autre nonce : refusé");
         const horodatage::Jeton illisible = horodatage::lire_reponse("<html>erreur</html>", sha, nonce);
         verifier(!illisible.lu && !illisible.erreur.empty(), "réponse illisible signalée");
+
+        // Signature : vérifiée seulement avec le certificat de l'autorité (inconnue du système)
+        char modele[] = "/tmp/test_lma_tsa_XXXXXX";
+        const int fd = mkstemp(modele);
+        verifier(fd >= 0, "fichier temporaire du certificat");
+        if (fd < 0)
+            return;
+        FILE* f = fdopen(fd, "w");
+        PEM_write_X509(f, tsa.cert);
+        fclose(f);
+        std::string erreur;
+        verifier(horodatage::verifier_signature(tsr, tsq, modele, erreur), "signature vérifiée avec le certificat de l'autorité");
+        erreur.clear();
+        verifier(!horodatage::verifier_signature(tsr, tsq, "", erreur) && !erreur.empty(),
+                 "autorité inconnue du système : signature non vérifiée");
+        std::string modifie = tsr;
+        modifie[modifie.size() - 5] ^= 0x01; // un octet de la signature
+        verifier(!horodatage::verifier_signature(modifie, tsq, modele, erreur), "jeton modifié : refusé");
+        verifier(!horodatage::verifier_signature(tsr, horodatage::requete(sha, nonce2), modele, erreur),
+                 "jeton d'une autre requête (autre nonce) : refusé");
+        verifier(!horodatage::verifier_signature(tsr, tsq, "/inexistant.pem", erreur), "certificats illisibles : refusé");
+        std::remove(modele);
     }
 }
 

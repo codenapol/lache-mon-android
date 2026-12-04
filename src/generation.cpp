@@ -107,6 +107,7 @@ namespace generation
         // 4. Horodatage de hashes.csv (seule son empreinte part sur Internet, et seulement si demandé)
         std::string note = "Horodatage du dossier de preuve " + nom + "\n"
                            "Fichier horodaté : hashes.csv\nSHA-256 de hashes.csv : " + b.sha256_hashes + "\n";
+        std::string jeton; // jeton reçu dont la signature n'a pas pu être vérifiée ("" sinon)
         if (d.horodater)
         {
             dire("Horodatage auprès de " + d.url_horodatage);
@@ -122,25 +123,38 @@ namespace generation
                 const horodatage::Jeton j = horodatage::lire_reponse(reponse, b.sha256_hashes, nonce);
                 if (j.valide())
                 {
-                    b.horodatage_certifie = true;
-                    b.horodatage = "jeton RFC 3161 du " + j.heure + " (serveur " + d.url_horodatage + ")";
+                    // Certifié seulement si la signature est vérifiée par une autorité reconnue du système
+                    std::string erreur_signature;
+                    b.horodatage_certifie = horodatage::verifier_signature(reponse, tsq, "", erreur_signature);
+                    const std::string description = "jeton RFC 3161 du " + j.heure + " (serveur " + d.url_horodatage + ")";
                     note += "Méthode : RFC 3161\nServeur : " + d.url_horodatage + "\nHeure du jeton (genTime) : " + j.heure +
                             "\nNuméro du jeton : " + j.numero_serie + "\nPolitique : " + j.politique +
                             (j.autorite.empty() ? "" : "\nAutorité : " + j.autorite) +
+                            "\nSignature : " + (b.horodatage_certifie
+                                                    ? "vérifiée (autorité reconnue par les certificats du système)"
+                                                    : "NON VÉRIFIÉE par le programme (" + erreur_signature + ")") +
                             "\nFichiers : hashes.csv.tsq (requête), hashes.csv.tsr (jeton)\n"
                             "Vérification : openssl ts -verify -data hashes.csv -in hashes.csv.tsr -CAfile <certificats de l'autorité>\n";
+                    if (b.horodatage_certifie)
+                        b.horodatage = description;
+                    else
+                    {
+                        jeton = description + ", signature non vérifiée";
+                        b.avertissements.push_back("Jeton d'horodatage reçu, mais " + erreur_signature +
+                                                   ". Il est gardé sans être présenté comme certifié ; l'heure système du PC est notée en plus.");
+                    }
                 }
                 else
                     erreur = j.erreur;
             }
-            if (!b.horodatage_certifie)
+            if (!b.horodatage_certifie && jeton.empty())
                 b.avertissements.push_back("Horodatage RFC 3161 échoué : " + erreur + ". L'heure système du PC a été notée à la place.");
         }
         if (!b.horodatage_certifie)
         {
             const std::string maintenant = acquisition::heure_utc(std::chrono::system_clock::now());
-            b.horodatage = "heure système du PC, " + maintenant + " (non certifiée)";
-            note += "Méthode : heure système du PC (NON CERTIFIÉE : elle dépend du réglage de l'horloge du PC)\n"
+            b.horodatage = (jeton.empty() ? "" : jeton + " ; ") + "heure système du PC, " + maintenant + " (non certifiée)";
+            note += std::string(jeton.empty() ? "Méthode" : "Méthode complémentaire") + " : heure système du PC (NON CERTIFIÉE : elle dépend du réglage de l'horloge du PC)\n"
                     "Heure : " + maintenant + "\n";
         }
         std::string erreur;

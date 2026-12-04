@@ -55,7 +55,8 @@ namespace
 )";
 
     // =====================================================================
-    // PDF : texte seul, polices standard Helvetica (aucune police embarquée)
+    // PDF : texte seul, polices standard (Helvetica ou Times selon le style, Courier pour la chasse fixe),
+    // aucune police embarquée
     // =====================================================================
 
     // UTF-8 → WinAnsiEncoding (Windows-1252), le codage des polices standard du PDF.

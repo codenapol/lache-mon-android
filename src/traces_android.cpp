@@ -80,7 +80,7 @@ namespace
         return s.substr(0, 19);
     }
 
-    // Texte entre `debut` et `fin` (exclus) dans `ligne`, à partir de `pos`
+    // Texte entre `debut` et `fin` (exclus) dans `ligne`
     std::string entre(const std::string& ligne, const std::string& debut, const std::string& fin)
     {
         const size_t a = ligne.find(debut);

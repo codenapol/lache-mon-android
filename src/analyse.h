@@ -28,6 +28,7 @@ struct InfosAppareil
     std::string fabricant;
     std::string modele;
     std::string version_android;
+    std::string correctif_securite; // niveau du correctif de sécurité Android (AAAA-MM-JJ), "" si inconnu
     std::string nom_commercial; // nom affiché dans les paramètres (ex. "Galaxy S26")
     std::vector<AppTrouvee> bloatwares;     // nos listes + UAD-ng "Recommended"
     std::vector<AppTrouvee> avancees;       // UAD-ng "Advanced"

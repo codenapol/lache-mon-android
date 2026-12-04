@@ -198,6 +198,32 @@ namespace
         verifier(!contient(absent.tout, "0 commande"), "téléphone absent à la fin : pas de « 0 commande »");
         verifier(contient(absent.tout, "le téléphone ne répondait plus à la fin"), "téléphone absent à la fin : raison");
     }
+
+    // La clé adb du PC n'est dite « enregistrée sur le téléphone » que si elle y a été lue
+    void tests_cle_du_pc()
+    {
+        const std::string enregistree = "sa clé publique est enregistrée sur le téléphone";
+        const Rendu trouvee = rendu_sans_detection([](collecte::Resultat& r)
+        {
+            r.cle_poste = "QUFBQQ==";
+            r.etat_adb.lecture.format_reconnu = true;
+            r.etat_adb.cles = {{"autre@pc", "QkJCQg=="}, {"examen@pc", "QUFBQQ=="}};
+        });
+        verifier(contient(trouvee.tout, enregistree), "clé du PC lue sur le téléphone : enregistrée");
+
+        const Rendu absente = rendu_sans_detection([](collecte::Resultat& r)
+        {
+            r.cle_poste = "QUFBQQ==";
+            r.etat_adb.lecture.format_reconnu = true;
+            r.etat_adb.cles = {{"autre@pc", "QkJCQg=="}};
+        });
+        verifier(!contient(absente.tout, enregistree) && contient(absente.tout, "autorisation non mémorisée"),
+                 "clé du PC absente des clés lues : non mémorisée");
+
+        const Rendu illisible = rendu_sans_detection([](collecte::Resultat&) {});
+        verifier(!contient(illisible.tout, enregistree) && contient(illisible.tout, "n'a pas pu être vérifié"),
+                 "clés non lues : enregistrement non vérifié");
+    }
 }
 
 int main()
@@ -205,5 +231,6 @@ int main()
     tests_saisie();
     tests_contenu();
     tests_recherche_non_concluante();
+    tests_cle_du_pc();
     return bilan();
 }

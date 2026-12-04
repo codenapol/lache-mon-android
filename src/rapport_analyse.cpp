@@ -16,6 +16,7 @@
 #include "catalogue_apps.h" // nom_de
 #include "securite.h"       // RapportSecurite
 #include "uad.h"            // uad::nombre
+#include "version.h"        // VERSION
 
 // Date et heure locales au format « 27/11/2026 à 10:52 » (`pour_fichier` : « 2026-11-27_10h52 »)
 std::string date_heure(bool pour_fichier)
@@ -120,7 +121,8 @@ Rapport rapport_basique(const InfosAppareil& infos)
     r.titre = "Rapport d'analyse " + infos.fabricant + " " + infos.modele;
 
     r.ajouter(TypeBloc::TITRE, "Rapport d'analyse du téléphone");
-    r.ajouter(TypeBloc::DISCRET, "Généré le " + date_heure(false) + " par Lâche mon Android ! (rapport basique)");
+    r.ajouter(TypeBloc::DISCRET, "Généré le " + date_heure(false) + " par Lâche mon Android ! version " +
+                                 std::string(VERSION) + " (rapport basique)");
 
     r.ajouter(TypeBloc::SECTION, "Appareil");
     r.ajouter(TypeBloc::PUCE, "Fabricant : " + infos.fabricant);
@@ -130,6 +132,8 @@ Rapport rapport_basique(const InfosAppareil& infos)
                     [](char c) { return std::isalnum((unsigned char)c); }))
         r.ajouter(TypeBloc::PUCE, "Nom commercial : " + infos.nom_commercial);
     r.ajouter(TypeBloc::PUCE, "Version d'Android : " + infos.version_android);
+    r.ajouter(TypeBloc::PUCE, "Correctif de sécurité Android : " +
+                              (infos.correctif_securite.empty() ? std::string("inconnu") : infos.correctif_securite));
 
     r.ajouter(TypeBloc::SECTION, "Déroulement de l'analyse");
     if (infos.incomplet)
@@ -160,6 +164,9 @@ Rapport rapport_basique(const InfosAppareil& infos)
                                       d.preuve + ". Source : " + d.source + ".");
         for (const Trace& t : s.traces)
             r.ajouter(TypeBloc::PUCE, t.menace + " : " + t.preuve + " « " + t.element + " ». Source : " + t.source + ".");
+        if (!non_faites.empty())
+            r.ajouter(TypeBloc::ALERTE, "Recherche incomplète (non vérifié : " + non_faites +
+                                        ") : il peut y avoir d'autres logiciels espions.");
         if (!s.traces.empty())
             r.ajouter(TypeBloc::DISCRET, "Ces traces ne se suppriment pas depuis l'appli : fais analyser le téléphone "
                                          "(MVT, ligne d'aide Amnesty Tech ou Access Now).");
@@ -198,16 +205,29 @@ Rapport rapport_basique(const InfosAppareil& infos)
     ajouter_reglages_securite(r, s);
 
     r.ajouter(TypeBloc::SECTION, "Applications");
-    r.ajouter(TypeBloc::PUCE, "Bloatwares actifs : " + std::to_string(infos.bloatwares.size()));
+    // Liste nommée : « Titre : N », sa définition, puis une puce par appli
+    auto liste_nommee = [&](const std::string& titre, const char* definition, const std::vector<AppTrouvee>& apps)
+    {
+        r.ajouter(TypeBloc::SOUS_SECTION, titre + " : " + std::to_string(apps.size()));
+        r.ajouter(TypeBloc::DISCRET, definition);
+        for (const AppTrouvee& a : apps)
+            r.ajouter(TypeBloc::PUCE, nom_et_paquet(a.paquet));
+    };
+    liste_nommee("Bloatwares actifs", "Applis préinstallées inutiles, désactivables sans risque pour le téléphone.",
+                 infos.bloatwares);
+    liste_nommee("Applications problématiques", "Applis connues pour porter atteinte à la vie privée : pistage, publicité, "
+                 "collecte de données.", infos.problematiques);
+    r.ajouter(TypeBloc::SOUS_SECTION, "Autres applications");
     r.ajouter(TypeBloc::PUCE, "Suppression avancée possible : " + std::to_string(infos.avancees.size()));
     r.ajouter(TypeBloc::PUCE, "Suppression experte possible : " + std::to_string(infos.expertes.size()));
-    r.ajouter(TypeBloc::PUCE, "Applications problématiques : " + std::to_string(infos.problematiques.size()));
     r.ajouter(TypeBloc::PUCE, "Applications désactivées : " + std::to_string(infos.desactivees.size()));
     r.ajouter(TypeBloc::PUCE, "Applications désinstallées pour l'utilisateur : " + std::to_string(infos.desinstallees.size()));
 
     r.ajouter(TypeBloc::SECTION, "Bases utilisées");
     r.ajouter(TypeBloc::PUCE, "Indicateurs de compromission (projet MVT) : " + std::to_string(s.indicateurs_verifies) +
                               (s.date_indicateurs.empty() ? "" : ", mis à jour le " + s.date_indicateurs));
+    for (const FichierIndicateurs& f : s.fichiers_indicateurs)
+        r.ajouter(TypeBloc::PUCE, "Collection « " + f.collection + " » : " + std::to_string(f.indicateurs) + " indicateurs");
     r.ajouter(TypeBloc::PUCE, "Liste de debloat UAD-ng : " + std::to_string(uad::nombre()) + " applis connues");
 
     r.ajouter(TypeBloc::SECTION, "Limites de l'analyse");

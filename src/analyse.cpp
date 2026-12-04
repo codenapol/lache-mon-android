@@ -149,6 +149,11 @@ InfosAppareil detection_info(const std::string& cible)
     infos.fabricant       = nettoyer(executer(adb + "shell getprop ro.product.manufacturer"));
     infos.modele          = nettoyer(executer(adb + "shell getprop ro.product.model"));
     infos.version_android = nettoyer(executer(adb + "shell getprop ro.build.version.release"));
+    for (const char* prop : {"ro.build.version.security_patch", "ro.vendor.build.security_patch"})
+    {
+        infos.correctif_securite = nettoyer(executer(adb + "shell getprop " + prop));
+        if (!infos.correctif_securite.empty()) break;
+    }
 
     // Nom commercial : propriétés constructeur, sinon nom de l'appareil dans les paramètres
     for (const char* prop : {"ro.product.marketname", "ro.product.vendor.marketname", "ro.config.marketing_name"})

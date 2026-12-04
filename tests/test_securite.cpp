@@ -72,6 +72,9 @@ case "$commande" in
   "shell which su magisk")
       echec which && { echo "/system/bin/sh: which: inaccessible or not found"; exit 127; }
       exit 1 ;;
+  "shell find "*)
+      echec fichiers && panne
+      printf '/sdcard/Download/photo.jpg\n/sdcard/Download/espion.db\n' ;;
   "shell getprop ro.boot.verifiedbootstate")
       echec getprop && panne
       echo "green" ;;
@@ -83,7 +86,7 @@ esac
         chmod((dossier / "bin" / "adb").c_str(), 0700);
     }
 
-    // Base minimale : un paquet, une empreinte d'APK et un processus (pas de certificat :
+    // Base minimale : un paquet, une empreinte d'APK, un processus et un nom de fichier (pas de certificat :
     // le faux adb ne sait pas servir un vrai APK)
     void installer_base()
     {
@@ -91,7 +94,8 @@ esac
             {"type":"malware","id":"malware--1","name":"EspionTest"},
             {"type":"indicator","id":"indicator--1","pattern":"[app:id = 'com.espion.connu']"},
             {"type":"indicator","id":"indicator--2","pattern":"[file:hashes.'SHA-256' = 'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff']"},
-            {"type":"indicator","id":"indicator--3","pattern":"[process:name = 'espiond']"}]})");
+            {"type":"indicator","id":"indicator--3","pattern":"[process:name = 'espiond']"},
+            {"type":"indicator","id":"indicator--4","pattern":"[file:name = 'espion.db']"}]})");
     }
 
     // Analyse avec les vérifications `echecs` en panne
@@ -122,6 +126,8 @@ esac
         const RapportSecurite normal = analyser({});
         verifier(normal.indicateurs_verifies >= 3, "base de test chargée");
         verifier(normal.non_verifies.empty(), "cas normal : tout est vérifié");
+        verifier(normal.traces.size() == 1 && normal.traces[0].element == "/sdcard/Download/espion.db",
+                 "cas normal : fichier suspect trouvé par find");
         egal(normal.alertes.size(), (size_t)0, "cas normal : aucune alerte");
         egal(normal.empreintes_apk.size(), (size_t)1, "cas normal : empreinte de l'APK calculée");
         verifier(normal.a_surveiller.size() == 1 && normal.a_surveiller[0].accessibilite &&
@@ -151,6 +157,9 @@ esac
         verifier(seulement(analyser({"dumpsys"}), {ctl::ADMINISTRATEURS}), "dumpsys en échec : administrateurs non vérifiés");
         verifier(seulement(analyser({"which"}), {ctl::ROOT}), "which introuvable (127) : root non vérifié");
         verifier(seulement(analyser({"getprop"}), {ctl::BOOTLOADER}), "getprop en échec : bootloader non vérifié");
+        const RapportSecurite fichiers = analyser({"fichiers"});
+        verifier(seulement(fichiers, {ctl::FICHIERS}) && fichiers.traces.empty(),
+                 "find en échec : fichiers non vérifiés (et non « rien trouvé »)");
 
         // Liste des applis installées vide (pm list packages en échec côté analyse)
         verifier(seulement(analyser({}, {}), {ctl::PAQUETS}), "sans le paquet android : liste des applis non lue");

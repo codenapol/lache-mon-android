@@ -806,6 +806,18 @@ RapportSecurite analyser(const std::string& adb, const std::set<std::string>& in
     }
 
     // --- 2 quinquies. Fichiers (seuls les dossiers lisibles sans root sont accessibles) ---
+    // Code 1 : chemin absent (ls) ou dossier illisible (find), c'est un résultat ; au-delà, un échec
+    auto lister_fichiers = [&](const std::string& commande, std::string& sortie)
+    {
+        const ResultatCommande r = executer_resultat(commande);
+        if (!r.complete() || (r.code_retour != 0 && r.code_retour != 1))
+        {
+            non_verifie(controle::FICHIERS);
+            return false;
+        }
+        sortie = r.sortie;
+        return true;
+    };
     if (!b->chemins.empty())
     {
         std::string commande = adb + "shell \"ls -d";
@@ -818,9 +830,9 @@ RapportSecurite analyser(const std::string& adb, const std::set<std::string>& in
             }
         commande += " 2>/dev/null\"";
 
-        if (nombre > 0)
+        if (std::string sortie; nombre > 0 && lister_fichiers(commande, sortie))
         {
-            std::istringstream flux(executer(commande));
+            std::istringstream flux(sortie);
             std::string ligne;
             while (std::getline(flux, ligne))
             {
@@ -842,9 +854,9 @@ RapportSecurite analyser(const std::string& adb, const std::set<std::string>& in
             }
         commande += " ')' 2>/dev/null\"";
 
-        if (!premier)
+        if (std::string sortie; !premier && lister_fichiers(commande, sortie))
         {
-            std::istringstream flux(executer(commande));
+            std::istringstream flux(sortie);
             std::string ligne;
             while (std::getline(flux, ligne))
             {

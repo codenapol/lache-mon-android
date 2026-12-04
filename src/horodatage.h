@@ -42,6 +42,13 @@ namespace horodatage
     // Lit une réponse (DER) et la compare à l'empreinte et au nonce de la requête
     Jeton lire_reponse(const std::string& der, const std::string& sha256_hex, const std::string& nonce_hex);
 
+    // Vérifie la signature du jeton (`reponse_der`) et sa correspondance avec la requête (`requete_der` :
+    // empreinte, nonce), avec les autorités reconnues par les certificats du système, plus celles de
+    // `fichier_ca` s'il est donné (PEM). Sans autorité reconnue, renvoie false : le jeton n'est alors
+    // pas certifié par le programme. `erreur` dit pourquoi.
+    bool verifier_signature(const std::string& reponse_der, const std::string& requete_der,
+                            const std::string& fichier_ca, std::string& erreur);
+
     // Envoie `tsq` au serveur (curl, 30 s au plus) et écrit la réponse dans `tsr` (créé en 0600,
     // jamais écrasé). Bloquant.
     bool envoyer(const std::string& url, const std::filesystem::path& tsq, const std::filesystem::path& tsr,

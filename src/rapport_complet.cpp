@@ -588,8 +588,18 @@ namespace rapport_complet
         rp.ajouter(TypeBloc::PUCE, s.debogage_active_pour_examen
                                        ? "Le débogage Android (options pour les développeurs) a été activé par la/le titulaire pour l'examen."
                                        : "Le débogage Android était déjà activé avant l'examen (déclaration de l'examinateur).");
-        rp.ajouter(TypeBloc::PUCE, std::string("Le PC d'examen a été autorisé en adb : sa clé publique est enregistrée sur le téléphone") +
-                                   (r.etat_adb.cles.empty() ? "." : " (voir « Ordinateurs autorisés en adb »)."));
+        // N'affirmer que ce qui a été lu : clé du PC retrouvée, absente, ou impossible à vérifier
+        const bool cle_trouvee = !r.cle_poste.empty() &&
+                                 std::any_of(r.etat_adb.cles.begin(), r.etat_adb.cles.end(),
+                                             [&](const traces::CleAdb& k) { return k.cle == r.cle_poste; });
+        rp.ajouter(TypeBloc::PUCE,
+                   cle_trouvee ? "Le PC d'examen a été autorisé en adb : sa clé publique est enregistrée sur le téléphone "
+                                 "(voir « Ordinateurs autorisés en adb »)."
+                   : !r.cle_poste.empty() && r.etat_adb.lecture.format_reconnu
+                       ? "Le PC d'examen a été autorisé en adb pour la connexion ; sa clé publique ne figure pas parmi "
+                         "les clés enregistrées sur le téléphone (autorisation non mémorisée)."
+                       : "Le PC d'examen a été autorisé en adb ; l'enregistrement de sa clé publique sur le téléphone "
+                         "n'a pas pu être vérifié.");
         rp.ajouter(TypeBloc::PUCE, "Les commandes de lecture sont enregistrées par Android dans ses propres historiques (accès de com.android.shell).");
         if (r.options.bugreport)
             rp.ajouter(TypeBloc::PUCE, "Le rapport de bogue a fait travailler le téléphone plusieurs minutes et peut laisser une trace dans ses journaux.");
