@@ -32,7 +32,7 @@ Debloat + détection de logiciels espions, sans rien installer sur le téléphon
 Le programme ne fait que lancer des commandes `adb` : **aucune appli n'est installée sur le téléphone**. Il reste donc invisible pour un éventuel logiciel espion.
 
 > [!WARNING]
-> **Ce n'est ni un antivirus, ni un outil d'expertise.** Il détecte les logiciels espions *connus* et signale des accès suspects. Il ne protège pas en continu, ne détecte pas les malwares classiques (chevaux de Troie bancaires, adwares…) et ses résultats n'ont pas valeur de preuve.
+> **Ce n'est ni un antivirus, ni un outil d'expertise.** Il détecte les logiciels espions *connus* et signale des accès suspects. Il ne protège pas en continu, ne détecte pas les malwares classiques (chevaux de Troie bancaires, adwares…).
 
 ## ✨ Fonctionnalités
 
@@ -299,8 +299,6 @@ Si [MVT](https://github.com/mvt-project/mvt) est installé, ses propres indicate
 
 </details>
 
-- Les commandes ADB tournent dans un **thread séparé** pour ne pas figer la fenêtre.
-- Les noms de paquets, adresses et chemins insérés dans les commandes shell sont **validés** (caractères autorisés uniquement).
 - Modèles reconnus pour la photo : Ulefone Armor 22, Google Pixel 6, Google Pixel 11, Samsung Galaxy S26, Fairphone 5. Les autres modèles s'affichent avec la photo par défaut, et un menu déroulant permet d'en choisir une autre.
 
 ## 📱 Smartphones testés
