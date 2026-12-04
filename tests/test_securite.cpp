@@ -9,8 +9,8 @@
 // « cmd: Failure calling service package »). Une vérification en échec ne doit jamais passer
 // pour « rien trouvé » : elle doit apparaître dans non_verifies.
 
-#include "../securite.h"
-#include "../outils.h"
+#include "../src/securite.h"
+#include "../src/outils.h"
 #include "outils_test.h"
 
 #include <cstdlib>

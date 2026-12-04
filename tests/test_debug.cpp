@@ -4,7 +4,7 @@
 //
 // Lancer : make test
 
-#include "../outils.h"
+#include "../src/outils.h"
 #include "outils_test.h"
 
 #include <iostream>

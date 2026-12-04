@@ -4,7 +4,7 @@
 //
 // Lancer : make test
 
-#include "../tuto.h"
+#include "../src/tuto.h"
 #include "outils_test.h"
 
 #include <cmath>

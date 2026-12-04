@@ -4,7 +4,7 @@
 //
 // Lancer : make test
 
-#include "../json.h"
+#include "../src/json.h"
 #include "outils_test.h"
 
 using test::egal;

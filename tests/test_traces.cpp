@@ -5,7 +5,7 @@
 // Lancer : make test
 // Les sorties viennent d'un Ulefone Armor 22 (Android 14), raccourcies et anonymisées.
 
-#include "../traces_android.h"
+#include "../src/traces_android.h"
 #include "outils_test.h"
 
 namespace

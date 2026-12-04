@@ -5,9 +5,9 @@
 // Lancer : make test
 // Test manuel sur un vrai téléphone (lecture seule) : LACHE_TEST_CIBLE=<IP:port ou série> ./tests/test_acquisition
 
-#include "../acquisition.h"
-#include "../empreinte.h"
-#include "../outils.h"
+#include "../src/acquisition.h"
+#include "../src/empreinte.h"
+#include "../src/outils.h"
 
 #include <cstdlib>
 #include <iostream>

@@ -4,8 +4,8 @@
 //
 // Lancer : make test
 
-#include "../rapport.h"
-#include "../outils.h"
+#include "../src/rapport.h"
+#include "../src/outils.h"
 #include "outils_test.h"
 
 #include <algorithm>

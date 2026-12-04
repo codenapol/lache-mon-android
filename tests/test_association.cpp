@@ -4,8 +4,8 @@
 //
 // Lancer : make test
 
-#include "../association.h"
-#include "../decouverte.h"
+#include "../src/association.h"
+#include "../src/decouverte.h"
 
 #include <iostream>
 #include <string>

@@ -5,8 +5,8 @@
 // Lancer : make test
 // Aucun accès réseau : une autorité d'horodatage locale est créée pour le test (OpenSSL).
 
-#include "../horodatage.h"
-#include "../empreinte.h"
+#include "../src/horodatage.h"
+#include "../src/empreinte.h"
 #include "outils_test.h"
 
 #include <openssl/evp.h>

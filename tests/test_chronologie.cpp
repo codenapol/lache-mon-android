@@ -4,9 +4,9 @@
 //
 // Lancer : make test
 
-#include "../acquisition.h"
-#include "../chronologie.h"
-#include "../collecte.h"
+#include "../src/acquisition.h"
+#include "../src/chronologie.h"
+#include "../src/collecte.h"
 #include "outils_test.h"
 
 #include <algorithm>

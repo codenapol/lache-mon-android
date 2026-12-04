@@ -4,7 +4,7 @@
 //
 // Lancer : make test
 
-#include "../usb.h"
+#include "../src/usb.h"
 
 #include <iostream>
 #include <string>

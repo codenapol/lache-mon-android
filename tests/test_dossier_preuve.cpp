@@ -5,9 +5,9 @@
 // Lancer : make test
 // Les fichiers sont écrits dans un dossier temporaire neuf, supprimé à la fin.
 
-#include "../dossier_preuve.h"
-#include "../empreinte.h"
-#include "../outils.h"
+#include "../src/dossier_preuve.h"
+#include "../src/empreinte.h"
+#include "../src/outils.h"
 #include "outils_test.h"
 
 #include <cstdlib>

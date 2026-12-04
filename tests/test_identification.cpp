@@ -6,7 +6,7 @@
 // Sorties réelles d'un Ulefone Armor 22 (Android 14) ; IMEI et numéro de série remplacés
 // par des valeurs d'exemple.
 
-#include "../identification.h"
+#include "../src/identification.h"
 #include "outils_test.h"
 
 namespace
