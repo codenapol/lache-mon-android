@@ -17,7 +17,6 @@ Debloat + détection de logiciels espions, sans rien installer sur le téléphon
 [Installation](#-installation) •
 [Utilisation](#-utilisation) •
 [Limites](#-limites-connues) •
-[Feuille de route](#-feuille-de-route) •
 [Crédits](#-crédits-et-licences)
 
 </div>
@@ -206,13 +205,6 @@ Chaque commande adb est affichée dans le terminal avec son code de retour, sa d
 make test   # tests sans téléphone ni interface (un faux adb simule le téléphone)
 ```
 
-Les tests couvrent notamment :
-- la lecture des sorties d'Android ;
-- l'analyse de sécurité, avec des vérifications volontairement mises en échec ;
-- les rapports PDF et HTML ;
-- le dossier de preuve, l'horodatage et le lecteur JSON ;
-- la reconnaissance des modèles de téléphone.
-
 ## 🚀 Utilisation
 
 ### 1. Activer le débogage sans fil sur le téléphone
@@ -252,8 +244,6 @@ Clique ensuite sur **Se connecter**.
 3. Sinon (PC et téléphone sur des sous-réseaux différents, mDNS bloqué…), il **scanne les ports 30000 à 60999**, où Android place le débogage sans fil, ainsi que 5555. Comptez 1 à 3 secondes.
 4. Chaque port ouvert est **vérifié avec le protocole adb** : un autre service ouvert sur le téléphone n'est jamais pris pour le bon port. Rien n'est demandé ni modifié sur le téléphone.
 
-Une fenêtre d'erreur explique le problème si le téléphone ne répond pas, si aucun port de débogage n'est trouvé, ou si plusieurs ports possibles empêchent de choisir.
-
 </details>
 
 ### 3. Télécharger les listes
@@ -275,8 +265,6 @@ lache_mon_android/
 Si [MVT](https://github.com/mvt-project/mvt) est installé, ses propres indicateurs (`~/.local/share/mvt/indicators/`) sont aussi lus.
 
 </details>
-
-- Modèles reconnus pour la photo : Ulefone Armor 22, Google Pixel 6, Google Pixel 11, Samsung Galaxy S26, Fairphone 5. Les autres modèles s'affichent avec la photo par défaut, et un menu déroulant permet d'en choisir une autre.
 
 ## 📱 Smartphones testés
 
