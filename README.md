@@ -80,17 +80,12 @@ En plus des indicateurs, le programme signale :
 - une liste d'applis n'a pas pu être lue (le paquet système `android` doit toujours y figurer) ;
 - une vérification a échoué sur le téléphone (par exemple `settings` ou `pm` en erreur). Elle est alors affichée **« non vérifié »**, jamais « activé », « non détecté » ou « rien trouvé ».
 
-Un « aucun logiciel espion connu détecté » ne s'affiche donc jamais à tort comme un résultat sûr : tant qu'une vérification manque, le programme dit « parmi ce qui a pu être vérifié, impossible de conclure ».
-
 > [!CAUTION]
-> **Si un stalkerware est détecté, ne le supprime pas tout de suite.** Sa suppression prévient souvent la personne qui l'a installé. Contacte d'abord une association spécialisée, comme [Echap](https://echap.eu.org/) en France ou la [Coalition Against Stalkerware](https://stopstalkerware.org/fr/), pour préparer ta sécurité.
-> En cas de soupçon de logiciel espion étatique : [Access Now Digital Security Helpline](https://www.accessnow.org/help/) ou Amnesty Tech.
->
-> Le programme le rappelle : avant toute désactivation ou désinstallation d'un logiciel espion détecté, une fenêtre d'avertissement donne ces contacts (liens ouverts dans le navigateur du PC, jamais sur le téléphone).
+> **Si un stalkerware est détecté, ne le supprime pas tout de suite.** Sa suppression prévient souvent la personne qui l'a installé. Contacte d'abord une association spécialisée.
 
 ### 📄 Rapport d'analyse
 
-Le bouton **Générer un rapport**, à côté du nom du téléphone, propose deux types de rapport :
+Le bouton **Générer un rapport** propose deux types de rapport :
 
 | Type | Contenu | Format |
 |---|---|---|
@@ -98,8 +93,6 @@ Le bouton **Générer un rapport**, à côté du nom du téléphone, propose deu
 | **Complet** | Rapport d'examen technique, pour un expert, une association ou un dossier en justice, accompagné d'un **dossier de preuve** | **PDF** et **HTML** |
 
 - Le rapport basique est enregistré dans le dossier **Documents** (`~/Documents` ou `XDG_DOCUMENTS_DIR`), sous un nom comme `Rapport_Ulefone_Armor_22_2026-11-27_12h31.pdf`. Un rapport existant n'est **jamais écrasé** et le fichier n'est lisible que par son propriétaire.
-- L'**adresse IP** du téléphone n'y figure pas : le rapport peut être transmis à une association ou à un proche.
-- Le PDF est produit par le programme lui-même, **sans dépendance** supplémentaire. Une cellule de tableau plus haute qu'une page continue sur les pages suivantes : aucun texte n'est perdu.
 
 <details>
 <summary>Le rapport complet et son dossier de preuve</summary>
@@ -137,8 +130,6 @@ Chaque fichier est créé en `0600` et aucun n'est jamais écrasé. Dans les lig
 - l'interprétation avec un niveau de confiance, et les limites ;
 - les actions faites pendant la session et les signatures.
 
-Si la recherche n'a pas pu être menée à bien (collecte interrompue, base absente ou vérification non faite), le rapport le dit et **ne conclut jamais à l'absence de logiciel espion**.
-
 **L'horodatage** est facultatif. On peut envoyer **seulement l'empreinte** de `hashes.csv` à un serveur d'horodatage RFC 3161 choisi par l'utilisateur. Sinon, l'heure système du PC est notée, et indiquée comme non certifiée.
 
 </details>
@@ -158,17 +149,6 @@ Rien à compiler ni à installer : `adb`, SDL2, OpenSSL et la police sont inclus
 
 > [!IMPORTANT]
 > **Seule l'AppImage publiée dans les Releases de ce dépôt est officielle.** Aucun APK n'existe : le programme tourne sur le PC, jamais sur le téléphone. Vérifie l'empreinte avec `sha256sum -c lache_mon_android-*.AppImage.sha256`.
-
-<details>
-<summary>Construire l'AppImage soi-même</summary>
-
-Nécessite Docker. La compilation se fait dans un conteneur Ubuntu 20.04 (glibc 2.31), pour que le binaire fonctionne aussi sur les distributions plus anciennes :
-
-```bash
-VERSION=1.0.0 packaging/appimage/construire.sh   # résultat dans dist/
-```
-
-</details>
 
 ### Compilation depuis les sources
 
