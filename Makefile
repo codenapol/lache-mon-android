@@ -21,7 +21,7 @@ $(EXE): $(SOURCES) $(addprefix $(SRC_DIR)/, adb.h association.h conseils_espion.
 TESTS = tests/test_usb tests/test_association tests/test_conseils_espion tests/test_acquisition \
 	tests/test_identification tests/test_traces tests/test_chronologie tests/test_dossier_preuve \
 	tests/test_rapport tests/test_rapport_complet tests/test_horodatage \
-	tests/test_json tests/test_modeles tests/test_securite tests/test_tuto tests/test_debug
+	tests/test_json tests/test_modeles tests/test_securite tests/test_tuto tests/test_debug tests/test_outils
 
 # Modules du rapport complet (sans interface), utilisés par plusieurs tests
 COLLECTE = $(addprefix $(SRC_DIR)/, collecte.cpp acquisition.cpp identification.cpp traces_android.cpp securite.cpp empreinte.cpp outils.cpp)
@@ -47,6 +47,7 @@ test: tests/*.cpp tests/outils_test.h $(SRC_DIR)/*.cpp $(SRC_DIR)/*.h
 	$(CXX) -std=c++17 -Wall -o tests/test_securite tests/test_securite.cpp $(SRC_DIR)/securite.cpp $(SRC_DIR)/empreinte.cpp $(SRC_DIR)/outils.cpp -pthread -lcrypto
 	$(CXX) -std=c++17 -Wall -o tests/test_tuto tests/test_tuto.cpp $(SRC_DIR)/tuto.cpp
 	$(CXX) -std=c++17 -Wall -o tests/test_debug tests/test_debug.cpp $(SRC_DIR)/outils.cpp -pthread
+	$(CXX) -std=c++17 -Wall -o tests/test_outils tests/test_outils.cpp $(SRC_DIR)/outils.cpp -pthread
 	@for t in $(TESTS); do echo "./$$t"; ./$$t || exit 1; done
 
 .PHONY: clean test

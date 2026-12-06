@@ -2114,11 +2114,16 @@ int main(int argc, char** argv)
                 action_en_cours = true;
                 travail = std::thread([&, commande, action, verbe, cible]()
                 {
-                    std::string sortie = nettoyer(executer(commande));
+                    const ResultatCommande resultat = executer_resultat(commande);
+                    std::string sortie = nettoyer(resultat.sortie);
+                    if (resultat.delai_depasse)
+                        sortie += (sortie.empty() ? "" : " ; ") + std::string("le téléphone ne répond pas");
                     std::clog << "[ACTION] " << commande << " -> " << sortie << std::endl;
 
                     // pm renvoie "Success", "Package ... new state: disabled-user", "installed for user: 0", ...
-                    const bool ok = sortie.find("Exception") == std::string::npos &&
+                    // Une commande interrompue (délai dépassé, téléphone perdu) n'est jamais un succès.
+                    const bool ok = resultat.complete() &&
+                                    sortie.find("Exception") == std::string::npos &&
                                     sortie.find("Failure")   == std::string::npos &&
                                     sortie.find("Error")     == std::string::npos &&
                                     sortie.find("error")     == std::string::npos;

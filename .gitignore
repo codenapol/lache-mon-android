@@ -42,3 +42,4 @@ tests/test_modeles
 tests/test_securite
 tests/test_tuto
 tests/test_debug
+tests/test_outils

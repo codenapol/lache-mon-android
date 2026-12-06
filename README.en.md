@@ -33,7 +33,7 @@ Debloat + spyware detection, without installing anything on the phone.
 The program only runs `adb` commands: **no app is installed on the phone**.
 
 > [!WARNING]
-> **This is neither an antivirus nor a forensic tool.** It detects *known* spyware and flags suspicious access. It does not provide continuous protection and does not detect conventional malware (banking trojans, adware…).
+> **This is not an antivirus.** It detects *known* spyware and flags suspicious access. It does not provide continuous protection and does not detect conventional malware (banking trojans, adware…).
 
 ## ✨ Features
 

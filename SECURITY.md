@@ -6,7 +6,7 @@
 > **Tu penses être espionné·e ?** Cette page sert à signaler une faille *dans le programme*, pas à demander de l'aide pour ton téléphone.
 > N'ouvre pas d'issue publique : la personne qui te surveille pourrait la voir. Contacte plutôt :
 > - [Echap](https://echap.eu.org/) (France) ;
-> - la [Coalition Against Stalkerware](https://stopstalkerware.org/fr/) ;
+> - la [Coalition Against Stalkerware](https://stopstalkerware.org/) ;
 > - en cas de soupçon de logiciel espion étatique : [Access Now Digital Security Helpline](https://www.accessnow.org/help/) ou Amnesty Tech.
 >
 > Si possible, fais ces démarches depuis un autre appareil que celui que tu soupçonnes.

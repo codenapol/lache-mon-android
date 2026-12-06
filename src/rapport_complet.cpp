@@ -640,7 +640,7 @@ namespace rapport_complet
         rp.ajouter(TypeBloc::SECTION, "Qui contacter");
         rp.ajouter(TypeBloc::TEXTE, "Depuis un appareil sûr (pas le téléphone examiné) :");
         rp.ajouter(TypeBloc::PUCE, "Echap (France) : echap.eu.org");
-        rp.ajouter(TypeBloc::PUCE, "Coalition Against Stalkerware : stopstalkerware.org/fr");
+        rp.ajouter(TypeBloc::PUCE, "Coalition Against Stalkerware : stopstalkerware.org");
         rp.ajouter(TypeBloc::PUCE, "Violences conjugales : 3919 (gratuit, anonyme) ; danger immédiat : 17, ou 114 par SMS");
 
         // ---------- Signatures ----------

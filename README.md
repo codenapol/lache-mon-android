@@ -33,7 +33,7 @@ Debloat + détection de logiciels espions, sans rien installer sur le téléphon
 Le programme ne fait que lancer des commandes `adb` : **aucune appli n'est installée sur le téléphone**.
 
 > [!WARNING]
-> **Ce n'est ni un antivirus, ni un outil d'expertise.** Il détecte les logiciels espions *connus* et signale des accès suspects. Il ne protège pas en continu, ne détecte pas les malwares classiques (chevaux de Troie bancaires, adwares…).
+> **Ce n'est pas un antivirus.** Il détecte les logiciels espions *connus* et signale des accès suspects. Il ne protège pas en continu, ne détecte pas les malwares classiques (chevaux de Troie bancaires, adwares…).
 
 ## ✨ Fonctionnalités
 

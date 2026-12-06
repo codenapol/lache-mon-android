@@ -30,6 +30,7 @@ namespace fs = std::filesystem;
 namespace
 {
     const std::string MARQUEUR_FIN = "@@LACHE_MON_ANDROID_FIN@@";
+    constexpr int CODE_DELAI_ADB = 124; // code de retour de timeout(1) quand le délai est atteint
 
     thread_local size_t commandes_incompletes = 0;
     thread_local ObservateurCommandes observateur_courant;
@@ -77,6 +78,21 @@ namespace
         return false;
     }
 
+    std::atomic<int> delai_adb_s{DELAI_ADB_S};
+
+    // Lance `commande` bornée par le délai maximal (si c'est une commande adb) et note le dépassement
+    ResultatCommande executer_borne(const std::string& commande, ResultatCommande (*executeur)(const std::string&))
+    {
+        const std::string bornee = borner_adb(commande, delai_adb_s);
+        ResultatCommande r = executeur(bornee);
+        if (bornee != commande && r.marqueur_recu && r.code_retour == CODE_DELAI_ADB)
+        {
+            r.delai_depasse = true;
+            r.coupure_adb   = false; // arrêtée par le délai : ce n'est pas adb qui a signalé une coupure
+        }
+        return r;
+    }
+
     std::atomic<bool> debug{false};
     std::mutex verrou_debug; // une trace = un bloc, jamais mêlé à celle d'un autre thread
 
@@ -96,6 +112,8 @@ namespace
             trace << "interrompue (marqueur absent)";
         if (r.coupure_adb)
             trace << ", appareil injoignable";
+        if (r.delai_depasse)
+            trace << ", délai dépassé";
         trace << " en " << ms << " ms (" << r.sortie.size() << " octets)";
         // Sortie complète, chaque ligne préfixée (sauf binaire : APK, images... illisibles au terminal)
         if (!binaire && !r.sortie.empty())
@@ -114,7 +132,10 @@ namespace
         if (r.complete())
             return;
         ++commandes_incompletes;
-        std::clog << "[COMMANDE] incomplète (" << (r.marqueur_recu ? "appareil injoignable" : "marqueur absent")
+        const char* raison = !r.marqueur_recu ? "marqueur absent"
+                           : r.delai_depasse  ? "délai dépassé"
+                                              : "appareil injoignable";
+        std::clog << "[COMMANDE] incomplète (" << raison
                   << ") : " << commande << std::endl;
     }
 }
@@ -157,6 +178,18 @@ ResultatCommande executer_binaire_avec_marqueur(const std::string& commande)
     return r;
 }
 
+std::string borner_adb(const std::string& commande, int delai_s)
+{
+    if (commande.rfind("adb ", 0) != 0)
+        return commande;
+    return "timeout -k 5 " + std::to_string(delai_s) + " " + commande + " < /dev/null";
+}
+
+void definir_delai_adb(int secondes)
+{
+    delai_adb_s = secondes;
+}
+
 void suivi_commandes_remettre_a_zero()
 {
     commandes_incompletes = 0;
@@ -175,7 +208,9 @@ void observer_commandes(ObservateurCommandes observateur)
 ResultatCommande executer_resultat(const std::string& commande)
 {
     const auto debut = std::chrono::system_clock::now();
-    ResultatCommande r = executer_avec_marqueur(commande);
+    // La commande d'origine (sans « timeout ») est transmise à l'observateur et à la trace :
+    // le journal du rapport complet la reconnaît à son préfixe « adb -s <cible> ».
+    ResultatCommande r = executer_borne(commande, executer_avec_marqueur);
     if (observateur_courant)
         observateur_courant(commande, r, false, debut, std::chrono::system_clock::now());
     tracer_debug(commande, r, false, debut, std::chrono::system_clock::now());
@@ -191,7 +226,7 @@ std::string executer(const std::string& commande)
 std::string executer_binaire(const std::string& commande)
 {
     const auto debut = std::chrono::system_clock::now();
-    const ResultatCommande r = executer_binaire_avec_marqueur(commande);
+    const ResultatCommande r = executer_borne(commande, executer_binaire_avec_marqueur);
     if (observateur_courant)
         observateur_courant(commande, r, true, debut, std::chrono::system_clock::now());
     tracer_debug(commande, r, true, debut, std::chrono::system_clock::now());

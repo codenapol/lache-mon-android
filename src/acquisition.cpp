@@ -290,6 +290,7 @@ namespace acquisition
         e.marqueur_recu = r.marqueur_recu;
         e.code_retour   = r.code_retour;
         e.coupure_adb   = r.coupure_adb;
+        e.delai_depasse = r.delai_depasse;
         e.sortie        = r.sortie;
         e.sha256        = empreinte::sha256(e.sortie);
         entrees_.push_back(std::move(e));

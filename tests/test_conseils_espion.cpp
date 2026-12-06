@@ -106,7 +106,7 @@ namespace
         verifier(contient(des.texte, "preuves"), "désinstallation : preuves effacées");
         verifier(contient(des.texte, "pas depuis le téléphone surveillé"), "conseil d'appareil sûr");
         verifier(a_le_lien(des, "https://echap.eu.org/"), "lien Echap");
-        verifier(a_le_lien(des, "https://stopstalkerware.org/fr/"), "lien Coalition");
+        verifier(a_le_lien(des, "https://stopstalkerware.org/"), "lien Coalition");
         verifier(!a_le_lien(des, "https://www.accessnow.org/help/"), "pas de lien Access Now");
 
         const AvertissementEspion dsa = espion::avertissement(d, false);

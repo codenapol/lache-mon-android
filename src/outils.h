@@ -28,15 +28,29 @@ struct ResultatCommande
     bool marqueur_recu = false;  // le shell a atteint la fin de la commande
     int  code_retour   = -1;     // code de retour (valable si marqueur_recu)
     bool coupure_adb   = false;  // adb signale que l'appareil a disparu (offline, introuvable...)
+    bool delai_depasse = false;  // commande adb arrêtée par le délai maximal (sortie peut-être tronquée)
 
-    // Allée jusqu'au bout : le shell du PC a affiché le marqueur et adb n'a pas perdu l'appareil.
+    // Allée jusqu'au bout : le shell du PC a affiché le marqueur, adb n'a pas perdu l'appareil
+    // et le délai maximal n'a pas été atteint.
     // Ne dit rien de la commande lancée sur le téléphone, qui a pu échouer (voir reussie).
-    bool complete() const { return marqueur_recu && !coupure_adb; }
+    bool complete() const { return marqueur_recu && !coupure_adb && !delai_depasse; }
 
     // Allée jusqu'au bout ET réussie (code de retour 0). Un code ≠ 0 peut être normal pour certaines
     // commandes (« which » qui ne trouve rien, « ls » d'un chemin absent) : à chaque appelant de choisir.
     bool reussie() const { return complete() && code_retour == 0; }
 };
+
+// Délai maximal d'une commande adb lancée par executer(), executer_resultat() et executer_binaire() :
+// un téléphone ou un Wi-Fi qui ne répond plus ne bloque pas le programme indéfiniment.
+constexpr int DELAI_ADB_S = 120;
+
+// « timeout -k 5 <delai_s> <commande> < /dev/null » si la commande commence par « adb »,
+// sinon la commande inchangée (« timeout 30 adb pair … », « curl … » ont déjà leur délai).
+// stdin fermé : adb ne lit pas ce qui est tapé dans le terminal d'où le programme est lancé.
+std::string borner_adb(const std::string& commande, int delai_s);
+
+// Change le délai maximal (DELAI_ADB_S par défaut) ; utilisé par les tests.
+void definir_delai_adb(int secondes);
 
 // Versions détaillées de executer et executer_binaire (utilisées par elles)
 ResultatCommande executer_avec_marqueur(const std::string& commande);

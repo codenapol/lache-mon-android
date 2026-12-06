@@ -15,7 +15,7 @@ namespace
 {
     // Les mêmes adresses que dans le README
     const LienAide ECHAP     = {"Echap (France)", "https://echap.eu.org/"};
-    const LienAide COALITION = {"Coalition Against Stalkerware", "https://stopstalkerware.org/fr/"};
+    const LienAide COALITION = {"Coalition Against Stalkerware", "https://stopstalkerware.org/"};
     const LienAide ACCESS_NOW = {"Access Now Digital Security Helpline", "https://www.accessnow.org/help/"};
 
     const char* const APPAREIL_SUR =
