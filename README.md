@@ -220,20 +220,17 @@ Les tests couvrent notamment :
 > [!TIP]
 > **Pas à pas en vidéo :** clique sur **Lancer le tuto**, sous « Se connecter ». Le tutoriel existe en deux versions : **Sans fil** et **USB** (pour la connexion par câble, bouton **Connexion USB** en haut à droite).
 
-1. **Paramètres → À propos du téléphone** → appuie 7 fois sur **Numéro de build** pour activer les options pour les développeurs.
-2. **Paramètres → Système → Options pour les développeurs → Débogage sans fil** → active-le. Le PC et le téléphone doivent être sur le même Wi-Fi.
-3. **Première fois seulement** : associe le PC au téléphone. Dans le programme, saisis l'adresse IP puis clique sur **Associer ce PC** (sous « Se connecter » ; le bouton est aussi proposé quand une connexion échoue faute d'association). Sur le téléphone, dans « Débogage sans fil », touche **Associer l'appareil avec un code** et garde cette fenêtre ouverte :
-   - le **port d'association** se remplit tout seul quand le téléphone l'annonce sur le réseau (mDNS) ; sinon, recopie-le ;
-   - saisis le **code à 6 chiffres**, puis **Associer** ;
-   - une fois associé, le programme retrouve le port de connexion et se connecte tout seul.
+<p align="center">
+  <img src="docs/tuto_application.gif" alt="Le tuto de connexion sans fil dans l'application, étape par étape" width="640">
+</p>
 
-   <details>
-   <summary>En secours : association depuis le terminal</summary>
+<details>
+<summary>En secours : association depuis le terminal</summary>
 
-   ```bash
-   adb pair IP:PORT_D_ASSOCIATION   # puis saisis le code à 6 chiffres affiché sur le téléphone
-   ```
-   </details>
+```bash
+adb pair IP:PORT_D_ASSOCIATION   # puis saisis le code à 6 chiffres affiché sur le téléphone
+```
+</details>
 
 ### 2. Se connecter
 
