@@ -28,6 +28,9 @@ jobs:
       - name: Compiler (les warnings sont des erreurs)
         run: make -j"$(nproc)" CXX="g++ -Werror"
 
+      - name: Lancer les tests
+        run: make test
+
       - name: Vérifier le binaire
         run: test -x lache_mon_android
 

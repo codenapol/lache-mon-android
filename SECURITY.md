@@ -24,7 +24,7 @@ Seule la **dernière version publiée** dans les [Releases](https://github.com/c
 
 1. Va dans l'onglet **Security** du dépôt, puis **Report a vulnerability**, ou ouvre directement [ce formulaire privé](https://github.com/codenapol/lache-mon-android/security/advisories/new).
 2. Décris :
-   - la version du programme (affichée dans la fenêtre, ou nom de l'AppImage) et la distribution Linux ;
+   - la version du programme (nom de l'AppImage) et la distribution Linux ;
    - le problème et ses conséquences possibles ;
    - les étapes pour le reproduire (une preuve de concept minimale suffit).
 3. **Ne joins aucune donnée personnelle** : ni journal `--debug` non relu, ni rapport réel, ni dossier de preuve. Le mode `--debug` affiche en clair l'adresse IP, le numéro de série et les données du téléphone. Remplace-les par des valeurs fictives.

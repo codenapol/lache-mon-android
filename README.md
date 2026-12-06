@@ -19,6 +19,8 @@ Debloat + détection de logiciels espions, sans rien installer sur le téléphon
 [Limites](#-limites-connues) •
 [Crédits](#-crédits-et-licences)
 
+🇬🇧 [English](README.en.md)
+
 </div>
 
 ---
@@ -28,7 +30,7 @@ Debloat + détection de logiciels espions, sans rien installer sur le téléphon
 - 🧹 de **retirer les applis inutiles** (bloatwares) et celles qui pistent l'utilisateur ;
 - 🕵️ de **chercher des logiciels espions** connus (stalkerwares, Pegasus, Predator…) à partir des indicateurs du projet [MVT](https://github.com/mvt-project/mvt) d'Amnesty International.
 
-Le programme ne fait que lancer des commandes `adb` : **aucune appli n'est installée sur le téléphone**. Il reste donc invisible pour un éventuel logiciel espion.
+Le programme ne fait que lancer des commandes `adb` : **aucune appli n'est installée sur le téléphone**.
 
 > [!WARNING]
 > **Ce n'est ni un antivirus, ni un outil d'expertise.** Il détecte les logiciels espions *connus* et signale des accès suspects. Il ne protège pas en continu, ne détecte pas les malwares classiques (chevaux de Troie bancaires, adwares…).
@@ -39,14 +41,12 @@ Le programme ne fait que lancer des commandes `adb` : **aucune appli n'est insta
 
 | Section | Contenu | Actions |
 |---|---|---|
-| **Bloatwares** | Liste intégrée + applis jugées sans risque par [UAD-ng](https://github.com/Universal-Debloater-Alliance/universal-android-debloater-next-generation) (« Recommended ») | Désactiver · Désinstaller · Remplacer¹ |
+| **Bloatwares** | Liste intégrée + applis jugées sans risque par [UAD-ng](https://github.com/Universal-Debloater-Alliance/universal-android-debloater-next-generation) (« Recommended ») | Désactiver · Désinstaller · Remplacer |
 | **Suppression avancée** | UAD-ng « Advanced » : peut retirer une fonction utile | Désactiver · Désinstaller |
 | **Suppression experte** | UAD-ng « Expert » : peut casser une partie du système | Désactiver · Désinstaller |
-| **Applications problématiques** | Pistage ou publicité (Facebook, TikTok, Temu…) | Désactiver · Désinstaller · Remplacer¹ |
+| **Applications problématiques** | Pistage ou publicité (Facebook, TikTok, Temu…) | Désactiver · Désinstaller · Remplacer |
 | **Applications désactivées** | Tout ce qui est désactivé sur le téléphone | Réactiver |
 | **Applications désinstallées** | Applis système retirées pour l'utilisateur | Réinstaller |
-
-<sub>¹ « Remplacer » ouvre une fiche de l'alternative libre (NewPipe, Organic Maps, Signal…) avec son logo et sa dernière version. Le programme n'installe rien lui-même : il ouvre la fiche de l'appli dans **F-Droid** sur le téléphone (ou propose d'installer F-Droid, ou ouvre le site officiel pour les applis absentes de F-Droid). F-Droid se charge ensuite de l'installation et des mises à jour. La fiche propose ensuite de désactiver ou désinstaller l'appli d'origine.</sub>
 
 - 🔁 **Tout est réversible** : la désinstallation utilise `pm uninstall --user 0`. L'APK reste dans le système et l'appli peut être réinstallée depuis « Applications désinstallées ». Ses données, elles, sont perdues, et une confirmation est demandée.
 - 🛑 Les applis du niveau UAD-ng **« Unsafe » ne sont jamais proposées** (risque de téléphone qui ne démarre plus).
@@ -55,7 +55,7 @@ Le programme ne fait que lancer des commandes `adb` : **aucune appli n'est insta
 
 ### 🕵️ Détection de logiciels espions
 
-À chaque connexion, le téléphone est comparé aux **indicateurs de compromission** (IOC) utilisés par MVT : environ **4 800 indicateurs** issus d'Amnesty International, d'Echap ([stalkerware-indicators](https://github.com/AssoEchap/stalkerware-indicators)), de Citizen Lab, de Google, etc.
+À chaque connexion, le téléphone est comparé aux **indicateurs de compromission** (IOC) utilisés par MVT : environ **11 600 indicateurs** issus d'Amnesty International, d'Echap ([stalkerware-indicators](https://github.com/AssoEchap/stalkerware-indicators)), de Citizen Lab, de Google, etc., dont environ **4 800** vérifiables via ADB (voir [Limites connues](#-limites-connues)).
 
 | Vérification | Méthode |
 |---|---|
