@@ -1689,7 +1689,7 @@ int main(int argc, char** argv)
         // ---------- Panneau gauche : image du téléphone ----------
         ImGui::BeginChild("gauche", ImVec2(largeur_gauche, dispo.y), ImGuiChildFlags_None, flags_panneau);
         {
-            // Modèle détecté (Ulefone par défaut tant qu'aucun téléphone n'est connecté)
+            // Modèle détecté (silhouette « Téléphone non reconnu » tant qu'aucun téléphone n'est connecté)
             int modele_detecte = 0;
             if (etat == CONNECTE)
             {

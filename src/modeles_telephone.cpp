@@ -13,6 +13,8 @@
 #include "outils.h" // minuscules
 
 const std::vector<ModeleTel> CATALOGUE = {
+    // Silhouette générique : accueil (aucun téléphone connecté) et modèle non reconnu
+    {"Téléphone non reconnu", "telephone_non_reconnu.png", {}},
     {"Ulefone Armor 22",   "telephone.bmp",   {"armor 22"}},
     {"Google Pixel 6",     "pixel_6.bmp",     {"pixel 6"}},
     {"Google Pixel 11",    "pixel_11.bmp",    {"pixel 11"}},

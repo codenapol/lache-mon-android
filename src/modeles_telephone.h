@@ -20,7 +20,8 @@ struct ModeleTel
     std::vector<const char*> cles; // comparés au fabricant / modèle / nom commercial (en minuscules)
 };
 
-// Le premier est le modèle par défaut (utilisé si aucun autre ne correspond)
+// Le premier (« Téléphone non reconnu », silhouette générique, sans clé) est utilisé
+// tant qu'aucun téléphone n'est connecté et si aucun autre modèle ne correspond
 extern const std::vector<ModeleTel> CATALOGUE;
 
 // `cle` apparaît dans `texte` sans être suivie d'un chiffre :

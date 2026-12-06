@@ -47,7 +47,8 @@ namespace
 
     void tests_catalogue()
     {
-        egal(std::string(CATALOGUE[0].nom), "Ulefone Armor 22", "modèle par défaut en premier");
+        egal(std::string(CATALOGUE[0].nom), "Téléphone non reconnu", "silhouette générique en premier");
+        verifier(CATALOGUE[0].cles.empty(), "silhouette générique : aucune clé");
         verifier(index_de("Fairphone 5") > 0, "Fairphone 5 dans le catalogue");
         // Chaque photo du catalogue existe dans le dossier (lancé depuis la racine par make test)
         for (const ModeleTel& m : CATALOGUE)
@@ -128,7 +129,8 @@ namespace
         egal(trouver_modele("Google", "Pixel 6a", ""), index_de("Google Pixel 6"), "Pixel 6a");
         egal(trouver_modele("Google", "Pixel 60", ""), 0, "Pixel 60 : défaut");
         egal(trouver_modele("samsung", "SM-S931B", "Galaxy S26"), index_de("Samsung Galaxy S26"), "Galaxy S26");
-        egal(trouver_modele("Ulefone", "Armor 22", ""), 0, "Armor 22");
+        egal(trouver_modele("Ulefone", "Armor 22", ""), index_de("Ulefone Armor 22"), "Armor 22 reconnu");
+        egal(trouver_modele("samsung", "SM-A155F", "Galaxy A15"), 0, "Galaxy A15 : non reconnu");
         egal(trouver_modele("", "", ""), 0, "téléphone inconnu : défaut");
 
         verifier(contient_cle("fairphone fp5", "fp5"), "clé en fin de texte");
