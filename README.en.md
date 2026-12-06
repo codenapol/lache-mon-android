@@ -16,7 +16,7 @@ Debloat + spyware detection, without installing anything on the phone.
 [Features](#-features) •
 [Installation](#-installation) •
 [Usage](#-usage) •
-[Limitations](#-known-limitations) •
+[Limitations](#️-known-limitations) •
 [Credits](#-credits-and-licenses)
 
 🇫🇷 [Français](README.md)
@@ -55,7 +55,7 @@ The program only runs `adb` commands: **no app is installed on the phone**.
 
 ### 🕵️ Spyware detection
 
-On every connection, the phone is checked against the **indicators of compromise** (IOC) used by MVT: about **11,600 indicators** from Amnesty International, Echap ([stalkerware-indicators](https://github.com/AssoEchap/stalkerware-indicators)), Citizen Lab, Google, etc., of which about **4,800** can be checked via ADB (see [Known limitations](#-known-limitations)).
+On every connection, the phone is checked against the **indicators of compromise** (IOC) used by MVT: about **11,600 indicators** from Amnesty International, Echap ([stalkerware-indicators](https://github.com/AssoEchap/stalkerware-indicators)), Citizen Lab, Google, etc., of which about **4,800** can be checked via ADB (see [Known limitations](#️-known-limitations)).
 
 | Check | Method |
 |---|---|

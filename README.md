@@ -16,7 +16,7 @@ Debloat + détection de logiciels espions, sans rien installer sur le téléphon
 [Fonctionnalités](#-fonctionnalités) •
 [Installation](#-installation) •
 [Utilisation](#-utilisation) •
-[Limites](#-limites-connues) •
+[Limites](#️-limites-connues) •
 [Crédits](#-crédits-et-licences)
 
 🇬🇧 [English](README.en.md)
@@ -55,7 +55,7 @@ Le programme ne fait que lancer des commandes `adb` : **aucune appli n'est insta
 
 ### 🕵️ Détection de logiciels espions
 
-À chaque connexion, le téléphone est comparé aux **indicateurs de compromission** (IOC) utilisés par MVT : environ **11 600 indicateurs** issus d'Amnesty International, d'Echap ([stalkerware-indicators](https://github.com/AssoEchap/stalkerware-indicators)), de Citizen Lab, de Google, etc., dont environ **4 800** vérifiables via ADB (voir [Limites connues](#-limites-connues)).
+À chaque connexion, le téléphone est comparé aux **indicateurs de compromission** (IOC) utilisés par MVT : environ **11 600 indicateurs** issus d'Amnesty International, d'Echap ([stalkerware-indicators](https://github.com/AssoEchap/stalkerware-indicators)), de Citizen Lab, de Google, etc., dont environ **4 800** vérifiables via ADB (voir [Limites connues](#️-limites-connues)).
 
 | Vérification | Méthode |
 |---|---|
