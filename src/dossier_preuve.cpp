@@ -9,6 +9,7 @@
 #include "dossier_preuve.h"
 
 #include "empreinte.h"
+#include "langue.h"
 #include "outils.h"
 
 #include <openssl/rand.h>
@@ -223,21 +224,22 @@ namespace dossier_preuve
 
     std::string command_log(const collecte::Resultat& r)
     {
-        std::string l = "Journal d'acquisition - Lache mon Android !\n"
-                        "Heures en UTC. La cible adb est masquee : [appareil].\n\n";
+        // Journal lisible par un humain (traduit) ; les noms de fichiers et empreintes restent tels quels
+        std::string l = tr("Journal d'acquisition - Lache mon Android !\n"
+                           "Heures en UTC. La cible adb est masquee : [appareil].\n\n");
         for (const acquisition::EntreeJournal& e : r.journal.entrees())
         {
             l += "#" + std::to_string(e.numero) + " " + e.ligne + "\n";
             if (e.refusee)
             {
-                l += "  REFUSEE : commande hors de la liste en lecture seule, non lancee\n\n";
+                l += tr("  REFUSEE : commande hors de la liste en lecture seule, non lancee\n\n");
                 continue;
             }
-            l += "  debut " + e.debut_utc + "  fin " + e.fin_utc + "\n";
-            l += "  code " + (e.marqueur_recu ? std::to_string(e.code_retour) : std::string("inconnu (marqueur absent)")) +
-                 (e.coupure_adb ? "  COUPURE ADB" : "") + (e.delai_depasse ? "  DELAI DEPASSE" : "") +
-                 (e.externe ? "  (analyse des indicateurs)" : "") + "\n";
-            l += "  sortie " + std::to_string(e.sortie.size()) + " octets -> " + fichier_entree(e) + "\n";
+            l += tr("  debut {}  fin {}\n", {e.debut_utc, e.fin_utc});
+            l += "  code " + (e.marqueur_recu ? std::to_string(e.code_retour) : std::string(tr("inconnu (marqueur absent)"))) +
+                 (e.coupure_adb ? tr("  COUPURE ADB") : "") + (e.delai_depasse ? tr("  DELAI DEPASSE") : "") +
+                 (e.externe ? tr("  (analyse des indicateurs)") : "") + "\n";
+            l += tr("  sortie {} octets -> {}\n", {std::to_string(e.sortie.size()), fichier_entree(e)});
             l += "  sha256 " + e.sha256 + "\n\n";
         }
         return l;
@@ -260,13 +262,13 @@ namespace dossier_preuve
     {
         if (!nom_valide(nom) || nom.find('/') != std::string::npos)
         {
-            erreur = "Nom de dossier invalide.";
+            erreur = tr("Nom de dossier invalide.");
             return false;
         }
         std::error_code ec;
         if (!fs::is_directory(parent, ec))
         {
-            erreur = "Le dossier de destination n'existe pas : " + parent.string();
+            erreur = tr("Le dossier de destination n'existe pas : {}", {parent.string()});
             return false;
         }
         chemin_ = parent / nom;
@@ -278,7 +280,7 @@ namespace dossier_preuve
     {
         if (ferme_ || chemin_.empty() || !nom_valide(nom) || nom == "hashes.csv")
         {
-            erreur = "Fichier refusé dans le dossier de preuve : " + nom;
+            erreur = tr("Fichier refusé dans le dossier de preuve : {}", {nom});
             return false;
         }
         if (!ecrire_fichier_exclusif(chemin_ / nom, contenu, erreur))
@@ -291,7 +293,7 @@ namespace dossier_preuve
     {
         if (ferme_ || chemin_.empty())
         {
-            erreur = "Dossier de preuve déjà fermé.";
+            erreur = tr("Dossier de preuve déjà fermé.");
             return false;
         }
         const std::string csv = hashes_csv(fichiers_);

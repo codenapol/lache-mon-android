@@ -48,6 +48,8 @@ namespace
         std::ofstream(dossier / "adb") << "#!/bin/sh\n"
                                           "case \"$1\" in\n"
                                           "  dormir) exec sleep 30 ;;\n"
+                                          "  sourd) trap '' TERM; exec sleep 30 ;;\n"
+                                          "  tue) exit 137 ;;\n"
                                           "  lire) cat; echo fin-lecture ;;\n"
                                           "  *) echo \"arguments: $*\" ;;\n"
                                           "esac\n";
@@ -75,6 +77,19 @@ namespace
         verifier(bloquee.delai_depasse, "délai dépassé signalé");
         verifier(!bloquee.complete(), "commande arrêtée : incomplète");
         verifier(!bloquee.coupure_adb, "délai dépassé : pas une coupure signalée par adb");
+
+        // Commande qui ignore SIGTERM : tuée par SIGKILL (code 137), c'est bien un délai dépassé
+        debut = std::chrono::steady_clock::now();
+        const ResultatCommande sourde = executer_resultat("adb sourd");
+        verifier(secondes_depuis(debut) < 15, "commande sourde à SIGTERM arrêtée par SIGKILL");
+        egal(sourde.code_retour, 137, "SIGKILL : code 137");
+        verifier(sourde.delai_depasse, "SIGKILL après le délai : délai dépassé signalé");
+        verifier(!sourde.complete() && !sourde.reussie(), "SIGKILL après le délai : jamais complète");
+
+        // Code 137 rendu tout de suite (programme tué sur le téléphone) : pas un délai dépassé
+        const ResultatCommande tuee = executer_resultat("adb tue");
+        egal(tuee.code_retour, 137, "code 137 transmis");
+        verifier(!tuee.delai_depasse && tuee.complete() && !tuee.reussie(), "137 immédiat : complète, en échec, pas de délai");
 
         // Entrée standard fermée : une commande qui lit stdin ne reste pas bloquée
         debut = std::chrono::steady_clock::now();

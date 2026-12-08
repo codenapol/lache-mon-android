@@ -13,6 +13,7 @@
 
 #include "alternatives.h"   // CLIENTS_FDROID
 #include "catalogue_apps.h" // listes d'applis connues, nom_de, alternative_de
+#include "langue.h"         // tr
 #include "outils.h"         // executer, nettoyer, suivi_commandes_*
 #include "uad.h"            // liste de debloat UAD-ng
 
@@ -104,19 +105,19 @@ void controle_final(const std::string& adb, InfosAppareil& infos, bool listes_lu
     const std::string etat = nettoyer(executer(adb + "get-state"));
     std::vector<std::string> raisons;
     if (etat != "device")
-        raisons.push_back("le téléphone a disparu pendant l'analyse");
+        raisons.push_back(tr("le téléphone a disparu pendant l'analyse"));
     else if (interrompues > 0)
-        raisons.push_back(std::to_string(interrompues) +
-            (interrompues > 1 ? " commandes ne sont pas allées jusqu'au bout"
-                              : " commande n'est pas allée jusqu'au bout"));
+        raisons.push_back(interrompues > 1
+            ? tr("{} commandes ne sont pas allées jusqu'au bout", {std::to_string(interrompues)})
+            : tr("{} commande n'est pas allée jusqu'au bout", {std::to_string(interrompues)}));
     if (!listes_lues)
-        raisons.push_back("la liste des applis n'a pas pu être lue en entier");
+        raisons.push_back(tr("la liste des applis n'a pas pu être lue en entier"));
     if (!infos.securite.non_verifies.empty())
     {
         std::string liste;
         for (const std::string& c : infos.securite.non_verifies)
-            liste += (liste.empty() ? "" : ", ") + c;
-        raisons.push_back("vérifications non faites : " + liste);
+            liste += (liste.empty() ? "" : ", ") + tr(c);
+        raisons.push_back(tr("vérifications non faites : {}", {liste}));
     }
     infos.raison_incomplet.clear();
     for (const std::string& r : raisons)
@@ -140,8 +141,8 @@ InfosAppareil detection_info(const std::string& cible)
     if (etat != "device")
     {
         infos.erreur = etat.find("unauthorized") != std::string::npos
-            ? "Autorise le débogage sur le téléphone, puis réessaie."
-            : "Appareil non disponible : " + etat;
+            ? std::string(tr("Autorise le débogage sur le téléphone, puis réessaie."))
+            : tr("Appareil non disponible : {}", {etat});
         return infos;
     }
     suivi_commandes_remettre_a_zero(); // seules les commandes de cette analyse comptent
@@ -184,11 +185,11 @@ InfosAppareil detection_info(const std::string& cible)
     std::set<std::string> deja_classees;
     for (const AppConnue& app : LISTE_BLOATWARES)
         if (actifs.count(app.paquet) && deja_classees.insert(app.paquet).second)
-            infos.bloatwares.push_back(creer_app(app.paquet, app.nom));
+            infos.bloatwares.push_back(creer_app(app.paquet, tr(app.nom)));
 
     for (const AppConnue& app : LISTE_PROBLEMATIQUES)
         if (actifs.count(app.paquet) && deja_classees.insert(app.paquet).second)
-            infos.problematiques.push_back(creer_app(app.paquet, app.nom));
+            infos.problematiques.push_back(creer_app(app.paquet, tr(app.nom)));
 
     // Autres applis actives connues de UAD-ng, rangées selon le risque de leur suppression
     // (le niveau "Unsafe" n'est jamais proposé : il peut empêcher le téléphone de démarrer)

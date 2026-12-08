@@ -106,19 +106,19 @@ bool decouper_motif(const std::string& motif, std::string& cle, std::string& val
     return !valeur.empty();
 }
 
-// Lit un fichier STIX2 et ajoute ses indicateurs à `base`
-void charger_fichier(const fs::path& chemin, const std::string& source, Base& base)
+// Lit un fichier STIX2 et ajoute ses indicateurs à `base`.
+// Renvoie false si le fichier est corrompu (JSON illisible ou sans tableau « objects ») : ses
+// indicateurs manquent, l'analyse ne doit pas se dire complète.
+bool charger_fichier(const fs::path& chemin, const std::string& source, Base& base)
 {
     const std::string contenu = lire_fichier(chemin);
     Json racine;
-    if (!LecteurJson(contenu).lire(racine))
-    {
-        std::cerr << "[SECURITE] Fichier illisible : " << chemin << std::endl;
-        return;
-    }
-    const Json* objets = racine.champ("objects");
+    const Json* objets = LecteurJson(contenu).lire(racine) ? racine.champ("objects") : nullptr;
     if (!objets || objets->type != Json::TABLEAU)
-        return;
+    {
+        std::cerr << "[SECURITE] Fichier d'indicateurs illisible, ignoré : " << chemin << std::endl;
+        return false;
+    }
 
     std::unordered_map<std::string, std::string> malwares; // id → nom
     std::unordered_map<std::string, std::string> liens;    // indicateur → malware
@@ -169,6 +169,7 @@ void charger_fichier(const fs::path& chemin, const std::string& source, Base& ba
         else if (cle == "file:name")
             base.noms_fichiers.emplace(valeur, origine);
     }
+    return true;
 }
 
 // Collection listée dans indicators.yaml de MVT
@@ -467,9 +468,9 @@ void charger_indicateurs()
             const auto nom = noms.find(f.filename().string());
             const std::string source = nom != noms.end() ? nom->second : f.stem().string();
             const size_t avant = nouvelle->taille();
-            charger_fichier(f, source, *nouvelle);
+            const bool lisible = charger_fichier(f, source, *nouvelle);
             nouvelle->fichiers.push_back({f.filename().string(), source, empreinte::sha256(lire_fichier(f)),
-                                          nouvelle->taille() - avant});
+                                          nouvelle->taille() - avant, lisible});
         }
     }
 
@@ -491,14 +492,14 @@ bool mettre_a_jour(std::string& message)
     fs::create_directories(dossier, ec);
     if (ec)
     {
-        message = "Impossible de créer " + dossier.string();
+        message = tr("Impossible de créer {}", {dossier.string()});
         return false;
     }
 
     const fs::path liste = dossier / "indicators.yaml";
     if (!telecharger("https://raw.githubusercontent.com/mvt-project/mvt-indicators/main/indicators.yaml", liste))
     {
-        message = "Téléchargement impossible (connexion internet ? curl installé ?)";
+        message = tr("Téléchargement impossible (connexion internet ? curl installé ?)");
         return false;
     }
 
@@ -528,7 +529,7 @@ bool mettre_a_jour(std::string& message)
 
     if (reussies == 0)
     {
-        message = "Aucune collection d'indicateurs téléchargée.";
+        message = tr("Aucune collection d'indicateurs téléchargée.");
         return false;
     }
 
@@ -540,7 +541,7 @@ bool mettre_a_jour(std::string& message)
     std::strftime(date, sizeof(date), "%d/%m/%Y", &tm_local);
     std::ofstream(dossier / "derniere_maj", std::ios::trunc) << date << '\n';
 
-    message = std::to_string(reussies) + "/" + std::to_string(total) + " collections téléchargées.";
+    message = tr("{}/{} collections téléchargées.", {std::to_string(reussies), std::to_string(total)});
     return true;
 }
 
@@ -560,7 +561,7 @@ bool menace_connue(const std::string& paquet, Detection& detection)
     const auto it = b->paquets.find(paquet);
     if (it == b->paquets.end())
         return false;
-    detection = {paquet, it->second.menace, it->second.source, "nom du paquet", paquet};
+    detection = {paquet, it->second.menace, it->second.source, a_traduire("nom du paquet"), paquet};
     return true;
 }
 
@@ -570,7 +571,7 @@ bool empreinte_connue(const std::string& sha256, Detection& detection)
     const auto it = b->empreintes.find(minuscules(sha256));
     if (it == b->empreintes.end())
         return false;
-    detection = {"", it->second.menace, it->second.source, "empreinte SHA-256 de l'APK", minuscules(sha256)};
+    detection = {"", it->second.menace, it->second.source, a_traduire("empreinte SHA-256 de l'APK"), minuscules(sha256)};
     return true;
 }
 
@@ -599,6 +600,11 @@ RapportSecurite analyser(const std::string& adb, const std::set<std::string>& in
         std::clog << "[SECURITE] Non vérifié : " << controle << std::endl;
     };
 
+    // Fichier d'indicateurs corrompu : une partie des logiciels espions connus n'est pas cherchée
+    for (const FichierIndicateurs& f : rapport.fichiers_indicateurs)
+        if (!f.lisible)
+            non_verifie(controle::INDICATEURS);
+
     // Le paquet « android » (le système) figure toujours dans la liste : s'il manque, elle n'a pas été lue
     if (!installes.count("android"))
         non_verifie(controle::PAQUETS);
@@ -607,7 +613,7 @@ RapportSecurite analyser(const std::string& adb, const std::set<std::string>& in
     for (const std::string& paquet : installes)
         if (auto it = b->paquets.find(paquet); it != b->paquets.end())
         {
-            rapport.detections.push_back({paquet, it->second.menace, it->second.source, "nom du paquet", paquet});
+            rapport.detections.push_back({paquet, it->second.menace, it->second.source, a_traduire("nom du paquet"), paquet});
             deja_detectes.insert(paquet);
         }
 
@@ -683,7 +689,7 @@ RapportSecurite analyser(const std::string& adb, const std::set<std::string>& in
             const auto it = b->empreintes.find(empreinte);
             if (it != b->empreintes.end() && deja_detectes.insert(paquet).second)
                 rapport.detections.push_back({paquet, it->second.menace, it->second.source,
-                                              "empreinte SHA-256 de l'APK", empreinte});
+                                              a_traduire("empreinte SHA-256 de l'APK"), empreinte});
         }
         if (sans_empreinte > 0)
         {
@@ -720,7 +726,7 @@ RapportSecurite analyser(const std::string& adb, const std::set<std::string>& in
                 {
                     if (deja_detectes.insert(paquet).second)
                         rapport.detections.push_back({paquet, it->second.menace, it->second.source,
-                                                      "certificat de signature de l'APK", e});
+                                                      a_traduire("certificat de signature de l'APK"), e});
                     break;
                 }
         }
@@ -753,7 +759,7 @@ RapportSecurite analyser(const std::string& adb, const std::set<std::string>& in
                 if (auto it = b->processus.find(candidat); it != b->processus.end())
                 {
                     if (deja.insert(candidat).second)
-                        rapport.traces.push_back({candidat, it->second.menace, it->second.source, "processus en cours"});
+                        rapport.traces.push_back({candidat, it->second.menace, it->second.source, tr("processus en cours")});
                     break;
                 }
             // Le noyau tronque les noms à 15 caractères : on compare alors le début
@@ -761,7 +767,7 @@ RapportSecurite analyser(const std::string& adb, const std::set<std::string>& in
                 for (const auto& [ioc, origine] : b->processus)
                     if (ioc.size() > 15 && ioc.compare(0, 15, base_nom) == 0 && deja.insert(ioc).second)
                         rapport.traces.push_back({base_nom, origine.menace, origine.source,
-                                                  "processus en cours (nom tronqué)"});
+                                                  tr("processus en cours (nom tronqué)")});
         }
 
         // Beaucoup de ces indicateurs viennent d'iOS : un nom identique à un programme du
@@ -801,7 +807,7 @@ RapportSecurite analyser(const std::string& adb, const std::set<std::string>& in
                 continue;
             const std::string nom = ligne.substr(debut + 1, fin - debut - 1);
             if (auto it = b->proprietes.find(nom); it != b->proprietes.end())
-                rapport.traces.push_back({nom, it->second.menace, it->second.source, "propriété système"});
+                rapport.traces.push_back({nom, it->second.menace, it->second.source, tr("propriété système")});
         }
     }
 
@@ -838,7 +844,7 @@ RapportSecurite analyser(const std::string& adb, const std::set<std::string>& in
             {
                 const std::string chemin = nettoyer(ligne);
                 if (auto it = b->chemins.find(chemin); it != b->chemins.end())
-                    rapport.traces.push_back({chemin, it->second.menace, it->second.source, "fichier présent"});
+                    rapport.traces.push_back({chemin, it->second.menace, it->second.source, tr("fichier présent")});
             }
         }
     }
@@ -863,7 +869,7 @@ RapportSecurite analyser(const std::string& adb, const std::set<std::string>& in
                 const std::string chemin = nettoyer(ligne);
                 const std::string nom = chemin.substr(chemin.rfind('/') + 1);
                 if (auto it = b->noms_fichiers.find(nom); it != b->noms_fichiers.end() && chemin.find('/') == 0)
-                    rapport.traces.push_back({chemin, it->second.menace, it->second.source, "fichier présent"});
+                    rapport.traces.push_back({chemin, it->second.menace, it->second.source, tr("fichier présent")});
             }
         }
     }
@@ -960,25 +966,30 @@ RapportSecurite analyser(const std::string& adb, const std::set<std::string>& in
                      [&](const AppSensible& x, const AppSensible& y) { return score(x) > score(y); });
 
     // --- 4. Réglages de sécurité affaiblis ---
-    if (lire_reglage("global package_verifier_enable", controle::PLAY_PROTECT) == "0")
-        rapport.alertes.push_back("Google Play Protect est désactivé.");
+    // Play Protect est coupé si la vérification est désactivée (package_verifier_enable = 0) ou si
+    // l'analyse des applis a été refusée ou coupée dans le Play Store (package_verifier_user_consent
+    // = -1 ; 1 = acceptée, 0 ou null = jamais demandée). Le premier reste souvent à « null ».
+    const std::string verif_pp  = lire_reglage("global package_verifier_enable", controle::PLAY_PROTECT);
+    const std::string accord_pp = lire_reglage("global package_verifier_user_consent", controle::PLAY_PROTECT);
+    if (!rapport.non_verifie(controle::PLAY_PROTECT) && (verif_pp == "0" || accord_pp == "-1"))
+        rapport.alertes.push_back(a_traduire("Google Play Protect est désactivé."));
     if (lire_reglage("global upload_apk_enable", controle::APPLIS_INCONNUES) == "0")
-        rapport.alertes.push_back("Play Protect n'analyse plus les applis inconnues.");
+        rapport.alertes.push_back(a_traduire("Play Protect n'analyse plus les applis inconnues."));
     if (lire_reglage("global verifier_verify_adb_installs", controle::VERIF_ADB) == "0")
-        rapport.alertes.push_back("Les applis installées par ADB ne sont plus vérifiées.");
+        rapport.alertes.push_back(a_traduire("Les applis installées par ADB ne sont plus vérifiées."));
 
     // « which » renvoie 1 quand il ne trouve rien : c'est un résultat, pas un échec
     const ResultatCommande root = executer_resultat(adb + "shell which su magisk");
     if (!root.complete() || (root.code_retour != 0 && root.code_retour != 1))
         non_verifie(controle::ROOT);
     else if (root.sortie.find('/') != std::string::npos)
-        rapport.alertes.push_back("Accès root détecté (su ou Magisk présent).");
+        rapport.alertes.push_back(a_traduire("Accès root détecté (su ou Magisk présent)."));
 
     const ResultatCommande demarrage = executer_resultat(adb + "shell getprop ro.boot.verifiedbootstate");
     if (!demarrage.reussie())
         non_verifie(controle::BOOTLOADER);
     else if (nettoyer(demarrage.sortie) == "orange")
-        rapport.alertes.push_back("Bootloader déverrouillé : le système a pu être modifié.");
+        rapport.alertes.push_back(a_traduire("Bootloader déverrouillé : le système a pu être modifié."));
 
     std::clog << "[SECURITE] " << rapport.detections.size() << " détection(s), "
               << rapport.traces.size() << " trace(s), "

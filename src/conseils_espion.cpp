@@ -7,6 +7,7 @@
 // Il est distribué SANS AUCUNE GARANTIE. Voir le fichier LICENSE.
 
 #include "conseils_espion.h"
+#include "langue.h"
 
 #include <algorithm>
 #include <cctype>
@@ -19,7 +20,7 @@ namespace
     const LienAide ACCESS_NOW = {"Access Now Digital Security Helpline", "https://www.accessnow.org/help/"};
 
     const char* const APPAREIL_SUR =
-        "Ouvre ces sites depuis ce PC ou un appareil sûr, pas depuis le téléphone surveillé.";
+        a_traduire("Ouvre ces sites depuis ce PC ou un appareil sûr, pas depuis le téléphone surveillé.");
 
     std::string minuscules_ascii(std::string s)
     {
@@ -50,28 +51,28 @@ namespace espion
     AvertissementEspion avertissement(const Detection& d, bool desinstaller)
     {
         AvertissementEspion a;
-        a.titre  = std::string(desinstaller ? "Désinstaller " : "Désactiver ") + d.menace + " ?";
-        a.bouton = desinstaller ? "Désinstaller quand même" : "Désactiver quand même";
+        a.titre  = desinstaller ? tr("Désinstaller {} ?", {d.menace}) : tr("Désactiver {} ?", {d.menace});
+        a.bouton = desinstaller ? tr("Désinstaller quand même") : tr("Désactiver quand même");
 
         const std::string preuves = desinstaller
-            ? " La désinstallation efface aussi des preuves utiles : génère un rapport avant."
+            ? std::string(" ") + tr("La désinstallation efface aussi des preuves utiles : génère un rapport avant.")
             : "";
         if (est_stalkerware(d))
         {
-            a.texte = "Sa suppression prévient souvent la personne qui l'a installé, ce qui peut te "
-                      "mettre en danger. Avant d'y toucher, contacte une association spécialisée pour "
-                      "préparer ta sécurité." + preuves;
+            a.texte = tr("Sa suppression prévient souvent la personne qui l'a installé, ce qui peut te "
+                         "mettre en danger. Avant d'y toucher, contacte une association spécialisée pour "
+                         "préparer ta sécurité.") + preuves;
             a.liens = {ECHAP, COALITION};
         }
         else
         {
-            a.texte = "Ce logiciel espion est utilisé contre des cibles précises (journalistes, "
-                      "militants, avocats...). Le supprimer peut alerter ceux qui l'ont installé. "
-                      "Fais d'abord analyser le téléphone par des spécialistes (Access Now ou "
-                      "Amnesty Tech)." + preuves;
+            a.texte = tr("Ce logiciel espion est utilisé contre des cibles précises (journalistes, "
+                         "militants, avocats...). Le supprimer peut alerter ceux qui l'ont installé. "
+                         "Fais d'abord analyser le téléphone par des spécialistes (Access Now ou "
+                         "Amnesty Tech).") + preuves;
             a.liens = {ACCESS_NOW};
         }
-        a.texte += std::string(" ") + APPAREIL_SUR;
+        a.texte += std::string(" ") + tr(APPAREIL_SUR);
         return a;
     }
 }

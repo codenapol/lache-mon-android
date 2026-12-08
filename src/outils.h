@@ -93,6 +93,9 @@ std::string entre_quotes(const std::string& s);
 // Dossier des données utilisateur ($XDG_DATA_HOME ou ~/.local/share)
 std::filesystem::path dossier_donnees();
 
+// Dossier de configuration de l'utilisateur ($XDG_CONFIG_HOME ou ~/.config)
+std::filesystem::path dossier_configuration();
+
 // Dossier de nos données (~/.local/share/lache_mon_android)
 std::filesystem::path dossier_programme();
 

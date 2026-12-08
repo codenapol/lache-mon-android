@@ -226,8 +226,51 @@ namespace
     }
 }
 
+namespace
+{
+    // Début et fin de l'examen sur l'horloge du téléphone (et non du PC) dans la chronologie
+    void tests_chronologie_horloge()
+    {
+        // Téléphone en UTC+1 qui avance de 10 min. Collecte de 11:20:55 à 11:21:06 (UTC, heure du PC),
+        // soit 12:30:55 à 12:31:06 à l'horloge du téléphone. La caméra est utilisée à 12:31:00 (téléphone).
+        auto preparer = [](bool mesure)
+        {
+            return [mesure](collecte::Resultat& r)
+            {
+                r.debut_utc = "2026-11-28T11:20:55.123Z";
+                r.fin_utc = "2026-11-28T11:21:06.000Z";
+                r.decalage_lu = true;
+                r.decalage_min = 60;
+                r.horloge.mesure = mesure;
+                r.horloge.ecart_s = 600;
+                r.tiers = {"com.tierce"};
+                r.installes = {"com.tierce"};
+                traces::AccesAppOp a;
+                a.paquet = "com.tierce";
+                a.op = "CAMERA";
+                a.dernier_acces = "2026-11-28 12:31:00";
+                r.appops.acces.push_back(a);
+            };
+        };
+        const std::string camera = "Dernier accès de com.tierce à la caméra";
+        const std::string fin = "Fin de la collecte";
+
+        const Rendu mesure = rendu_sans_detection(preparer(true));
+        const size_t p_camera = mesure.tout.find(camera), p_fin = mesure.tout.find(fin);
+        verifier(p_camera != std::string::npos && p_fin != std::string::npos && p_camera < p_fin,
+                 "écart mesuré : accès pendant l'examen avant la fin de la collecte");
+        verifier(contient(mesure.tout, "28/11/2026 12:31:06"),
+                 "fin de la collecte à l'heure du téléphone (12:31:06)");
+
+        const Rendu inconnu = rendu_sans_detection(preparer(false));
+        verifier(contient(inconnu.tout, camera) && !contient(inconnu.tout, fin) &&
+                 !contient(inconnu.tout, "Début de l'examen ("), "écart inconnu : pas de début ni de fin d'examen");
+    }
+}
+
 int main()
 {
+    tests_chronologie_horloge();
     tests_saisie();
     tests_contenu();
     tests_recherche_non_concluante();

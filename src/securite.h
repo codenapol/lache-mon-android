@@ -16,6 +16,8 @@
 //    (accessibilité, administrateur de l'appareil, lecture des notifications) ;
 //  - réglages de sécurité affaiblis (Play Protect, root, bootloader).
 
+#include "langue.h"
+
 #include <set>
 #include <string>
 #include <vector>
@@ -64,6 +66,7 @@ struct FichierIndicateurs
     std::string collection; // nom lisible de la collection
     std::string sha256;     // empreinte du fichier sur le disque
     size_t      indicateurs = 0;
+    bool        lisible = true; // false : fichier corrompu (JSON illisible ou sans « objects »), ignoré
 };
 
 struct RapportSecurite
@@ -97,22 +100,23 @@ namespace securite
     // aussi les noms des points de la section « Réglages de sécurité » du rapport basique.
     namespace controle
     {
-        inline const std::string PAQUETS          = "liste des applis installées";
-        inline const std::string APPLIS_TIERCES   = "liste des applis installées par l'utilisateur";
-        inline const std::string EMPREINTES       = "empreintes SHA-256 des APK";
-        inline const std::string CERTIFICATS      = "certificats de signature des APK";
-        inline const std::string PROCESSUS        = "processus en cours";
-        inline const std::string PROPRIETES       = "propriétés système";
-        inline const std::string INSTALLEURS      = "origine des applis (magasin ou fichier APK)";
-        inline const std::string ACCESSIBILITE    = "services d'accessibilité";
-        inline const std::string NOTIFICATIONS    = "accès aux notifications";
-        inline const std::string ADMINISTRATEURS  = "administrateurs de l'appareil";
-        inline const std::string FICHIERS         = "fichiers suspects (stockage partagé, /data/local/tmp)";
-        inline const std::string PLAY_PROTECT     = "Google Play Protect";
-        inline const std::string APPLIS_INCONNUES = "Analyse des applis inconnues";
-        inline const std::string VERIF_ADB        = "Vérification des installations par ADB";
-        inline const std::string ROOT             = "Accès root";
-        inline const std::string BOOTLOADER       = "Bootloader";
+        inline const std::string PAQUETS          = a_traduire("liste des applis installées");
+        inline const std::string APPLIS_TIERCES   = a_traduire("liste des applis installées par l'utilisateur");
+        inline const std::string EMPREINTES       = a_traduire("empreintes SHA-256 des APK");
+        inline const std::string CERTIFICATS      = a_traduire("certificats de signature des APK");
+        inline const std::string PROCESSUS        = a_traduire("processus en cours");
+        inline const std::string PROPRIETES       = a_traduire("propriétés système");
+        inline const std::string INSTALLEURS      = a_traduire("origine des applis (magasin ou fichier APK)");
+        inline const std::string ACCESSIBILITE    = a_traduire("services d'accessibilité");
+        inline const std::string NOTIFICATIONS    = a_traduire("accès aux notifications");
+        inline const std::string ADMINISTRATEURS  = a_traduire("administrateurs de l'appareil");
+        inline const std::string FICHIERS         = a_traduire("fichiers suspects (stockage partagé, /data/local/tmp)");
+        inline const std::string PLAY_PROTECT     = a_traduire("Google Play Protect");
+        inline const std::string APPLIS_INCONNUES = a_traduire("Analyse des applis inconnues");
+        inline const std::string VERIF_ADB        = a_traduire("Vérification des installations par ADB");
+        inline const std::string ROOT             = a_traduire("Accès root");
+        inline const std::string BOOTLOADER       = a_traduire("Bootloader");
+        inline const std::string INDICATEURS      = a_traduire("base d'indicateurs (fichier illisible)");
     }
 
     // (Re)charge la base d'indicateurs depuis le disque. Appelé au démarrage et après une mise à jour.

@@ -14,6 +14,7 @@
 
 #include <SDL2/SDL.h> // SDL_GetBasePath
 
+#include "langue.h"
 #include "outils.h" // executer, nettoyer, debug_actif
 
 // Dossier de l'exécutable (avec "/" final), ou "" si inconnu. Dans une AppImage : .../usr/bin/
@@ -71,7 +72,7 @@ bool connexion_adb(const std::string& cible, std::string& erreur)
     if (sortie.find("connected to") != std::string::npos && sortie.find("failed") == std::string::npos)
         return true;
 
-    erreur = sortie.empty() ? "Connexion impossible." : sortie;
+    erreur = sortie.empty() ? tr("Connexion impossible.") : sortie;
     return false;
 }
 

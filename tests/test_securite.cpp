@@ -66,6 +66,9 @@ case "$commande" in
   "shell dumpsys device_policy")
       echec dumpsys && { echo "Can't find service: device_policy"; exit 1; }
       echo "Current Device Policy Manager state:" ;;
+  "shell settings get global package_verifier_user_consent")
+      echec settings && panne
+      if echec pp_refuse; then echo "-1"; else echo "1"; fi ;;
   "shell settings get global "*)
       echec settings && panne
       echo "1" ;;
@@ -146,6 +149,11 @@ esac
                                       ctl::APPLIS_INCONNUES, ctl::VERIF_ADB}), "settings en échec : 5 vérifications non faites");
         egal(settings.alertes.size(), (size_t)0, "settings en échec : pas de fausse alerte non plus");
 
+        // Play Protect coupé dans le Play Store : seul package_verifier_user_consent le dit (-1)
+        const RapportSecurite pp = analyser({"pp_refuse"});
+        verifier(pp.non_verifies.empty() && pp.alertes.size() == 1 && pp.alertes[0] == "Google Play Protect est désactivé.",
+                 "user_consent = -1 : Play Protect désactivé");
+
         // Installeurs illisibles : on n'affirme pas « installée hors magasin »
         const RapportSecurite installeurs = analyser({"installeurs"});
         verifier(seulement(installeurs, {ctl::INSTALLEURS}), "pm -3 -i en échec : origine non vérifiée");
@@ -175,6 +183,21 @@ esac
         securite::charger_indicateurs();
         egal(normal.fichiers_indicateurs.size(), (size_t)1, "mise à jour après l'analyse : rapport inchangé");
         egal(analyser({}).fichiers_indicateurs.size(), (size_t)2, "analyse suivante : nouvelle base");
+        verifier(!analyser({}).non_verifie(ctl::INDICATEURS), "base saine : indicateurs vérifiés");
+
+        // Fichier d'indicateurs corrompu (tronqué) : signalé, l'analyse n'est plus complète
+        const fs::path corrompu = dossier / "data" / "lache_mon_android" / "indicateurs" / "zz_corrompu.stix2";
+        ecrire(corrompu, R"({"type":"bundle","objects":[{"type":"indicator","pattern":"[app:id = 'x)");
+        securite::charger_indicateurs();
+        const RapportSecurite abime = analyser({});
+        verifier(seulement(abime, {ctl::INDICATEURS}), "fichier corrompu : base d'indicateurs non vérifiée");
+        verifier(abime.fichiers_indicateurs.size() == 3 && !abime.fichiers_indicateurs[2].lisible &&
+                 abime.fichiers_indicateurs[0].lisible, "fichier corrompu marqué illisible, les autres lisibles");
+        ecrire(corrompu, R"({"type":"bundle"})");
+        securite::charger_indicateurs();
+        verifier(seulement(analyser({}), {ctl::INDICATEURS}), "fichier sans « objects » : illisible aussi");
+        fs::remove(corrompu);
+        securite::charger_indicateurs();
     }
 }
 

@@ -8,6 +8,7 @@
 
 #include "alternatives.h"
 #include "json.h"
+#include "langue.h"
 #include "outils.h"
 
 #include <SDL2/SDL.h>
@@ -21,30 +22,30 @@ namespace fs = std::filesystem;
 
 const std::vector<Alternative> CATALOGUE_ALTERNATIVES = {
     // Sur F-Droid : version et logo viennent de f-droid.org
-    {"NewPipe",              "org.schabi.newpipe",                 "Lecteur YouTube léger, sans publicité ni compte Google."},
-    {"Fossify Gallery",      "org.fossify.gallery",                "Galerie photo hors ligne, sans publicité."},
-    {"Organic Maps",         "app.organicmaps",                    "Cartes et GPS hors ligne (OpenStreetMap), sans pistage."},
-    {"Thunderbird",          "net.thunderbird.android",            "Messagerie e-mail, compatible avec Gmail et les autres boîtes."},
-    {"Nextcloud",            "com.nextcloud.client",               "Synchronise tes fichiers avec un serveur Nextcloud."},
-    {"VLC",                  "org.videolan.vlc",                   "Lecteur vidéo et audio qui lit tous les formats."},
-    {"PixelDroid",           "org.pixeldroid.app",                 "Partage de photos sur Pixelfed, un réseau décentralisé sans publicité."},
-    {"Mastodon",             "org.joinmastodon.android",           "Réseau social décentralisé, sans algorithme ni publicité."},
-    {"KOReader",             "org.koreader.launcher.fdroid",       "Liseuse de livres numériques (EPUB, PDF, ...)."},
-    {"Fedilab",              "fr.gouv.etalab.mastodon",            "Réseaux sociaux décentralisés : Friendica, Mastodon, Pixelfed, ..."},
-    {"Fossify Phone",        "org.fossify.phone",                  "Téléphone avec blocage d'appels, sans envoyer tes contacts."},
-    {"Breezy Weather",       "org.breezyweather",                  "Météo sans publicité ni revente de ta position."},
-    {"Fossify File Manager", "org.fossify.filemanager",            "Gestionnaire de fichiers simple, sans publicité."},
-    {"LocalSend",            "org.localsend.localsend_app",        "Partage de fichiers entre appareils sur le même Wi-Fi, sans passer par Internet."},
-    {"Open Video Editor",    "io.github.devhyper.openvideoeditor", "Montage vidéo simple, sans filigrane."},
+    {"NewPipe",              "org.schabi.newpipe",                 a_traduire("Lecteur YouTube léger, sans publicité ni compte Google.")},
+    {"Fossify Gallery",      "org.fossify.gallery",                a_traduire("Galerie photo hors ligne, sans publicité.")},
+    {"Organic Maps",         "app.organicmaps",                    a_traduire("Cartes et GPS hors ligne (OpenStreetMap), sans pistage.")},
+    {"Thunderbird",          "net.thunderbird.android",            a_traduire("Messagerie e-mail, compatible avec Gmail et les autres boîtes.")},
+    {"Nextcloud",            "com.nextcloud.client",               a_traduire("Synchronise tes fichiers avec un serveur Nextcloud.")},
+    {"VLC",                  "org.videolan.vlc",                   a_traduire("Lecteur vidéo et audio qui lit tous les formats.")},
+    {"PixelDroid",           "org.pixeldroid.app",                 a_traduire("Partage de photos sur Pixelfed, un réseau décentralisé sans publicité.")},
+    {"Mastodon",             "org.joinmastodon.android",           a_traduire("Réseau social décentralisé, sans algorithme ni publicité.")},
+    {"KOReader",             "org.koreader.launcher.fdroid",       a_traduire("Liseuse de livres numériques (EPUB, PDF, ...).")},
+    {"Fedilab",              "fr.gouv.etalab.mastodon",            a_traduire("Réseaux sociaux décentralisés : Friendica, Mastodon, Pixelfed, ...")},
+    {"Fossify Phone",        "org.fossify.phone",                  a_traduire("Téléphone avec blocage d'appels, sans envoyer tes contacts.")},
+    {"Breezy Weather",       "org.breezyweather",                  a_traduire("Météo sans publicité ni revente de ta position.")},
+    {"Fossify File Manager", "org.fossify.filemanager",            a_traduire("Gestionnaire de fichiers simple, sans publicité.")},
+    {"LocalSend",            "org.localsend.localsend_app",        a_traduire("Partage de fichiers entre appareils sur le même Wi-Fi, sans passer par Internet.")},
+    {"Open Video Editor",    "io.github.devhyper.openvideoeditor", a_traduire("Montage vidéo simple, sans filigrane.")},
 
     // Hors F-Droid : site officiel, logo et version publiés par l'éditeur
     {"Signal", "org.thoughtcrime.securesms",
-     "Messagerie chiffrée de bout en bout, gérée par une fondation à but non lucratif.",
+     a_traduire("Messagerie chiffrée de bout en bout, gérée par une fondation à but non lucratif."),
      "https://signal.org/android/apk/",
      "https://signal.org/assets/images/favicon/apple-touch-icon.png",
      "https://updates.signal.org/android/latest.json", "versionName"},
     {"IronFox", "org.ironfoxoss.ironfox",
-     "Navigateur basé sur Firefox, renforcé pour la vie privée.",
+     a_traduire("Navigateur basé sur Firefox, renforcé pour la vie privée."),
      "https://ironfoxoss.org/",
      "https://ironfoxoss.org/apple-touch-icon.png",
      "https://gitlab.com/api/v4/projects/ironfox-oss%2FIronFox/releases?per_page=1", "tag_name"},
@@ -56,9 +57,18 @@ const std::vector<std::string> CLIENTS_FDROID = {
 
 const char* const URL_APK_FDROID = "https://f-droid.org/F-Droid.apk";
 
+// Fiche renvoyée avec sa description déjà traduite : copie du catalogue faite au premier appel
+// (la langue est choisie au démarrage et ne change plus ensuite)
 const Alternative* fiche_alternative(const std::string& nom)
 {
-    for (const Alternative& alt : CATALOGUE_ALTERNATIVES)
+    static const std::vector<Alternative> traduites = []
+    {
+        std::vector<Alternative> copie = CATALOGUE_ALTERNATIVES;
+        for (Alternative& alt : copie)
+            alt.description = tr(alt.description);
+        return copie;
+    }();
+    for (const Alternative& alt : traduites)
         if (nom == alt.nom)
             return &alt;
     return nullptr;

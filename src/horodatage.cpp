@@ -8,6 +8,7 @@
 
 #include "horodatage.h"
 
+#include "langue.h"
 #include "outils.h"
 
 #include <openssl/bn.h>
@@ -161,7 +162,7 @@ namespace horodatage
         Reponse rep(d2i_TS_RESP(nullptr, &p, (long)der.size()));
         if (!rep)
         {
-            j.erreur = "La réponse du serveur n'est pas une réponse d'horodatage RFC 3161.";
+            j.erreur = tr("La réponse du serveur n'est pas une réponse d'horodatage RFC 3161.");
             return j;
         }
         j.lu = true;
@@ -170,7 +171,7 @@ namespace horodatage
         TS_TST_INFO* tst = TS_RESP_get_tst_info(rep.get());
         if (j.statut > 1 || !tst)
         {
-            j.erreur = "Le serveur a refusé l'horodatage (statut " + std::to_string(j.statut) + ").";
+            j.erreur = tr("Le serveur a refusé l'horodatage (statut {}).", {std::to_string(j.statut)});
             return j;
         }
         if (const ASN1_GENERALIZEDTIME* t = TS_TST_INFO_get_time(tst))
@@ -199,9 +200,9 @@ namespace horodatage
         }
         j.nonce_ok = !nonce_hex.empty() && entier_hex(TS_TST_INFO_get_nonce(tst)) == minuscules(nonce_hex);
         if (!j.empreinte_ok)
-            j.erreur = "Le jeton ne porte pas l'empreinte envoyée.";
+            j.erreur = tr("Le jeton ne porte pas l'empreinte envoyée.");
         else if (!j.nonce_ok)
-            j.erreur = "Le jeton ne reprend pas le nonce de la requête.";
+            j.erreur = tr("Le jeton ne reprend pas le nonce de la requête.");
         return j;
     }
 
@@ -215,14 +216,14 @@ namespace horodatage
         Magasin magasin(X509_STORE_new());
         if (!req || !rep || !magasin)
         {
-            erreur = "requête ou réponse d'horodatage illisible";
+            erreur = tr("requête ou réponse d'horodatage illisible");
             return false;
         }
         charger_autorites_systeme(magasin.get());
         if (!fichier_ca.empty() && X509_STORE_load_file(magasin.get(), fichier_ca.c_str()) != 1)
         {
             ERR_clear_error();
-            erreur = "certificats de l'autorité illisibles (" + fichier_ca + ")";
+            erreur = tr("certificats de l'autorité illisibles ({})", {fichier_ca});
             return false;
         }
 
@@ -230,14 +231,14 @@ namespace horodatage
         Verif ctx(TS_REQ_to_TS_VERIFY_CTX(req.get(), nullptr));
         if (!ctx)
         {
-            erreur = "vérification impossible à préparer";
+            erreur = tr("vérification impossible à préparer");
             return false;
         }
         TS_VERIFY_CTX_add_flags(ctx.get(), TS_VFY_SIGNATURE);
 #if OPENSSL_VERSION_NUMBER >= 0x30400000L
         if (TS_VERIFY_CTX_set0_store(ctx.get(), magasin.get()) != 1)
         {
-            erreur = "vérification impossible à préparer";
+            erreur = tr("vérification impossible à préparer");
             return false;
         }
 #else
@@ -250,8 +251,8 @@ namespace horodatage
             return true;
         const unsigned long code = ERR_peek_last_error();
         const char* raison = code ? ERR_reason_error_string(code) : nullptr;
-        erreur = std::string("signature non vérifiée : ") + (raison ? raison : "autorité inconnue") +
-                 " (l'autorité n'est peut-être pas reconnue par les certificats du système)";
+        erreur = tr("signature non vérifiée : {} (l'autorité n'est peut-être pas reconnue par les certificats du système)",
+                    {raison ? std::string(raison) : std::string(tr("autorité inconnue"))});
         ERR_clear_error();
         return false;
     }
@@ -261,7 +262,7 @@ namespace horodatage
     {
         if (!url_valide(url))
         {
-            erreur = "Adresse du serveur d'horodatage invalide.";
+            erreur = tr("Adresse du serveur d'horodatage invalide.");
             return false;
         }
         // Réponse d'abord dans un fichier temporaire du même dossier, puis copiée en création exclusive
@@ -275,7 +276,7 @@ namespace horodatage
         fs::remove(temporaire, ec);
         if (!r.marqueur_recu || r.code_retour != 0 || reponse.empty())
         {
-            erreur = "Le serveur d'horodatage n'a pas répondu (" + nettoyer(r.sortie) + ").";
+            erreur = tr("Le serveur d'horodatage n'a pas répondu ({}).", {nettoyer(r.sortie)});
             return false;
         }
         return ecrire_fichier_exclusif(tsr, reponse, erreur);

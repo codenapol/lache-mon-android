@@ -9,4 +9,4 @@
 #pragma once
 
 // À mettre à jour à chaque version publiée (le tag git est « v » suivi de ce numéro)
-constexpr const char* VERSION = "0.1.7";
+constexpr const char* VERSION = "0.1.8";

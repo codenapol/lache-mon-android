@@ -17,7 +17,7 @@ Seule la **dernière version publiée** dans les [Releases](https://github.com/c
 
 | Version | Prise en charge |
 |---|---|
-| Dernière version 0.1.x | ✅ |
+| Dernière version 0.1.8 | ✅ |
 | Versions plus anciennes | ❌ |
 
 ## Signaler une faille

@@ -43,3 +43,5 @@ tests/test_securite
 tests/test_tuto
 tests/test_debug
 tests/test_outils
+tests/test_config
+tests/test_traductions

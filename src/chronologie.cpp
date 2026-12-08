@@ -8,24 +8,35 @@
 
 #include "chronologie.h"
 
+#include "langue.h"
+
 #include <algorithm>
 #include <map>
 
 namespace
 {
-    std::string nom_op(const std::string& op)
+    // Phrase complète par opération ({} : nom du paquet), traduite à l'affichage
+    std::string dernier_acces(const std::string& paquet, const std::string& op)
     {
-        static const std::map<std::string, std::string> noms = {
-            {"CAMERA", "à la caméra"}, {"RECORD_AUDIO", "au micro"},
-            {"COARSE_LOCATION", "à la position approximative"}, {"FINE_LOCATION", "à la position précise"},
-            {"MONITOR_LOCATION", "au suivi de la position"}, {"MONITOR_HIGH_POWER_LOCATION", "au suivi précis de la position"},
-            {"READ_SMS", "aux SMS"}, {"RECEIVE_SMS", "aux SMS reçus"}, {"READ_CALL_LOG", "au journal d'appels"},
-            {"READ_CONTACTS", "aux contacts"}, {"PROJECT_MEDIA", "à la capture de l'écran"},
-            {"GET_USAGE_STATS", "aux statistiques d'utilisation"}, {"READ_CLIPBOARD", "au presse-papiers"},
-            {"SYSTEM_ALERT_WINDOW", "à l'affichage par-dessus les autres applis"},
+        static const std::map<std::string, const char*> phrases = {
+            {"CAMERA", a_traduire("Dernier accès de {} à la caméra")},
+            {"RECORD_AUDIO", a_traduire("Dernier accès de {} au micro")},
+            {"COARSE_LOCATION", a_traduire("Dernier accès de {} à la position approximative")},
+            {"FINE_LOCATION", a_traduire("Dernier accès de {} à la position précise")},
+            {"MONITOR_LOCATION", a_traduire("Dernier accès de {} au suivi de la position")},
+            {"MONITOR_HIGH_POWER_LOCATION", a_traduire("Dernier accès de {} au suivi précis de la position")},
+            {"READ_SMS", a_traduire("Dernier accès de {} aux SMS")},
+            {"RECEIVE_SMS", a_traduire("Dernier accès de {} aux SMS reçus")},
+            {"READ_CALL_LOG", a_traduire("Dernier accès de {} au journal d'appels")},
+            {"READ_CONTACTS", a_traduire("Dernier accès de {} aux contacts")},
+            {"PROJECT_MEDIA", a_traduire("Dernier accès de {} à la capture de l'écran")},
+            {"GET_USAGE_STATS", a_traduire("Dernier accès de {} aux statistiques d'utilisation")},
+            {"READ_CLIPBOARD", a_traduire("Dernier accès de {} au presse-papiers")},
+            {"SYSTEM_ALERT_WINDOW", a_traduire("Dernier accès de {} à l'affichage par-dessus les autres applis")},
         };
-        auto it = noms.find(op);
-        return it != noms.end() ? it->second : "à l'opération " + op;
+        auto it = phrases.find(op);
+        return it != phrases.end() ? tr(it->second, {paquet})
+                                   : tr("Dernier accès de {} à l'opération {}", {paquet, op});
     }
 }
 
@@ -59,19 +70,20 @@ namespace chronologie
                 if (!e.tiers.count(p.nom))
                     continue;
                 const bool hors_magasin = installation_hors_magasin(p.installe_par);
-                const std::string par = p.installe_par.empty() ? "un programme inconnu (fichier APK ou adb)"
+                const std::string par = p.installe_par.empty() ? tr("un programme inconnu (fichier APK ou adb)")
                                                                : p.installe_par;
                 Evenement ev;
                 ev.date        = p.premiere_installation;
                 ev.paquet      = p.nom;
                 ev.source      = "dumpsys package, firstInstallTime";
-                ev.description = "Première installation de " + p.nom + (p.version.empty() ? "" : " (version " + p.version + ")") +
-                                 ", installée par " + par;
+                ev.description = p.version.empty() ? tr("Première installation de {}, installée par {}", {p.nom, par})
+                                                   : tr("Première installation de {} (version {}), installée par {}",
+                                                        {p.nom, p.version, par});
                 ev.importance  = e.suspects.count(p.nom) ? Importance::NOTABLE
                                                          : hors_magasin ? Importance::A_VERIFIER : Importance::INFO;
                 ajouter(ev);
                 if (e.suspects.count(p.nom) && !p.derniere_maj.empty() && p.derniere_maj != p.premiere_installation.substr(0, 19))
-                    ajouter({p.derniere_maj, "", "Dernière mise à jour de " + p.nom, "dumpsys package, lastUpdateTime",
+                    ajouter({p.derniere_maj, "", tr("Dernière mise à jour de {}", {p.nom}), "dumpsys package, lastUpdateTime",
                              p.nom, Importance::NOTABLE});
             }
 
@@ -85,9 +97,9 @@ namespace chronologie
                 if (!c.retrait || e.installes.count(c.paquet) || !deja.insert(c.paquet + "|" + c.debut).second)
                     continue;
                 ajouter({c.debut, c.fin,
-                         "Retrait de " + c.paquet + ", qui n'est plus installé aujourd'hui (désinstallation probable" +
-                             (c.fin.empty() ? " depuis cette date)" : " pendant cette période)"),
-                         "dumpsys batterystats --daily, « Package changes »", c.paquet,
+                         c.fin.empty() ? tr("Retrait de {}, qui n'est plus installé aujourd'hui (désinstallation probable depuis cette date)", {c.paquet})
+                                      : tr("Retrait de {}, qui n'est plus installé aujourd'hui (désinstallation probable pendant cette période)", {c.paquet}),
+                         tr("dumpsys batterystats --daily, « Package changes »"), c.paquet,
                          e.suspects.count(c.paquet) ? Importance::NOTABLE : Importance::A_VERIFIER});
             }
         }
@@ -98,20 +110,20 @@ namespace chronologie
                 if (a.dernier_acces.empty())
                     continue;
                 if (a.paquet == "com.android.shell")
-                    ajouter({a.dernier_acces, "", "Dernière opération " + a.op + " faite par com.android.shell (commande adb)",
+                    ajouter({a.dernier_acces, "", tr("Dernière opération {} faite par com.android.shell (commande adb)", {a.op}),
                              "dumpsys appops", a.paquet, Importance::A_VERIFIER});
                 else if (e.tiers.count(a.paquet) && a.op == "REQUEST_INSTALL_PACKAGES")
-                    ajouter({a.dernier_acces, "", a.paquet + " a utilisé l'autorisation d'installer des applis",
+                    ajouter({a.dernier_acces, "", tr("{} a utilisé l'autorisation d'installer des applis", {a.paquet}),
                              "dumpsys appops", a.paquet, Importance::A_VERIFIER});
                 else if (e.tiers.count(a.paquet) && a.op != "REQUEST_DELETE_PACKAGES")
-                    ajouter({a.dernier_acces, "", "Dernier accès de " + a.paquet + " " + nom_op(a.op),
+                    ajouter({a.dernier_acces, "", dernier_acces(a.paquet, a.op),
                              "dumpsys appops", a.paquet,
                              e.suspects.count(a.paquet) ? Importance::NOTABLE : Importance::INFO});
             }
 
-        ajouter({e.debut_examen, "", "Début de l'examen (première commande de la collecte)", "journal d'acquisition", "",
+        ajouter({e.debut_examen, "", tr("Début de l'examen (première commande de la collecte)"), tr("journal d'acquisition"), "",
                  Importance::INFO});
-        ajouter({e.fin_examen, "", "Fin de la collecte", "journal d'acquisition", "", Importance::INFO});
+        ajouter({e.fin_examen, "", tr("Fin de la collecte"), tr("journal d'acquisition"), "", Importance::INFO});
 
         std::stable_sort(liste.begin(), liste.end(), [](const Evenement& a, const Evenement& b)
         {

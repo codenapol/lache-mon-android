@@ -13,6 +13,7 @@
 #include <cstdlib>
 #include <sstream>
 
+#include "langue.h" // tr, langue, code_langue
 #include "outils.h" // lire_fichier, nettoyer
 
 namespace fs = std::filesystem;
@@ -315,7 +316,8 @@ pre.mono { white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid #cc
 
     std::string html_basique(const Rapport& r)
     {
-        std::string h = "<!DOCTYPE html>\n<html lang=\"fr\">\n<head>\n<meta charset=\"utf-8\">\n"
+        std::string h = std::string("<!DOCTYPE html>\n<html lang=\"") + code_langue(langue()) +
+                        "\">\n<head>\n<meta charset=\"utf-8\">\n"
                         "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>" +
                         echapper_html(r.titre) + "</title>\n<style>" + STYLE_HTML + "</style>\n</head>\n<body>\n";
         bool dans_liste = false;
@@ -366,13 +368,14 @@ pre.mono { white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid #cc
         }
         if (dans_liste)
             h += "</ul>\n";
-        h += "<footer>Généré par Lâche mon Android !</footer>\n</body>\n</html>\n";
+        h += std::string("<footer>") + tr("Généré par Lâche mon Android !") + "</footer>\n</body>\n</html>\n";
         return h;
     }
 
     std::string html_judiciaire(const Rapport& r)
     {
-        std::string h = "<!DOCTYPE html>\n<html lang=\"fr\">\n<head>\n<meta charset=\"utf-8\">\n"
+        std::string h = std::string("<!DOCTYPE html>\n<html lang=\"") + code_langue(langue()) +
+                        "\">\n<head>\n<meta charset=\"utf-8\">\n"
                         "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>" +
                         echapper_html(r.titre) + "</title>\n<style>" + STYLE_JUDICIAIRE +
                         "</style>\n</head>\n<body>\n<main class=\"page\">\n";
@@ -466,8 +469,8 @@ pre.mono { white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid #cc
         if (section)
             h += "</section>\n";
         h += "<footer class=\"pied\"><span>" + echapper_html(r.pied.empty() ? "Lâche mon Android !" : r.pied) +
-             "</span><span>Document confidentiel, ne contient pas l'adresse IP du téléphone</span></footer>\n"
-             "</main>\n</body>\n</html>\n";
+             "</span><span>" + tr("Document confidentiel, ne contient pas l'adresse IP du téléphone") +
+             "</span></footer>\n</main>\n</body>\n</html>\n";
         return h;
     }
     struct Couleur { double r, v, b; };
@@ -972,10 +975,7 @@ namespace rapport
         const std::string maison = home ? home : ".";
 
         // ~/.config/user-dirs.dirs : XDG_DOCUMENTS_DIR="$HOME/Documents" (nom traduit selon la langue)
-        fs::path config = fs::path(maison) / ".config";
-        if (const char* xdg = std::getenv("XDG_CONFIG_HOME"); xdg && *xdg)
-            config = xdg;
-        std::istringstream lignes(lire_fichier(config / "user-dirs.dirs"));
+        std::istringstream lignes(lire_fichier(dossier_configuration() / "user-dirs.dirs"));
         std::string ligne;
         while (std::getline(lignes, ligne))
         {
@@ -1003,7 +1003,7 @@ namespace rapport
         fs::create_directories(dossier, ec);
         if (ec)
         {
-            erreur = "Impossible de créer le dossier " + dossier.string() + " : " + ec.message();
+            erreur = tr("Impossible de créer le dossier {} : {}", {dossier.string(), ec.message()});
             return false;
         }
 
@@ -1021,7 +1021,7 @@ namespace rapport
             if (!fs::exists(chemin, ec)) // échec qui n'est pas « le fichier existe déjà »
                 return false;
         }
-        erreur = "Trop de rapports portent déjà ce nom dans " + dossier.string() + ".";
+        erreur = tr("Trop de rapports portent déjà ce nom dans {}.", {dossier.string()});
         return false;
     }
 }

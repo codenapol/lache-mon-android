@@ -101,6 +101,8 @@ namespace collecte
                        const std::function<void(const std::string&)>& progres);
 
     // Heure locale du téléphone (« AAAA-MM-JJ HH:MM:SS ») à partir d'une heure UTC ISO 8601
-    // et du décalage en minutes ; "" si l'heure est illisible
-    std::string heure_locale(const std::string& utc_iso, int decalage_min);
+    // et du décalage en minutes ; "" si l'heure est illisible.
+    // `ecart_s` (téléphone - PC, en secondes) recale une heure prise sur le PC sur l'horloge du
+    // téléphone, celle de ses propres dates (appops, installations...).
+    std::string heure_locale(const std::string& utc_iso, int decalage_min, double ecart_s = 0);
 }

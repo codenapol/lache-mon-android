@@ -7,6 +7,7 @@
 // Il est distribué SANS AUCUNE GARANTIE. Voir le fichier LICENSE.
 
 #include "outils.h"
+#include "langue.h"
 
 #include <cerrno>
 #include <cstring>
@@ -30,7 +31,10 @@ namespace fs = std::filesystem;
 namespace
 {
     const std::string MARQUEUR_FIN = "@@LACHE_MON_ANDROID_FIN@@";
-    constexpr int CODE_DELAI_ADB = 124; // code de retour de timeout(1) quand le délai est atteint
+    // Codes de retour de timeout(1) quand le délai est atteint : 124 si la commande s'arrête au
+    // SIGTERM, 128 + 9 = 137 si elle l'ignore et que « -k 5 » doit la tuer par SIGKILL.
+    constexpr int CODE_DELAI_ADB      = 124;
+    constexpr int CODE_DELAI_ADB_KILL = 137;
 
     thread_local size_t commandes_incompletes = 0;
     thread_local ObservateurCommandes observateur_courant;
@@ -83,9 +87,15 @@ namespace
     // Lance `commande` bornée par le délai maximal (si c'est une commande adb) et note le dépassement
     ResultatCommande executer_borne(const std::string& commande, ResultatCommande (*executeur)(const std::string&))
     {
-        const std::string bornee = borner_adb(commande, delai_adb_s);
+        const int delai_s = delai_adb_s;
+        const std::string bornee = borner_adb(commande, delai_s);
+        const auto debut = std::chrono::steady_clock::now();
         ResultatCommande r = executeur(bornee);
-        if (bornee != commande && r.marqueur_recu && r.code_retour == CODE_DELAI_ADB)
+        // 137 est aussi le code d'un programme tué sur le téléphone (« adb shell » rend son code) :
+        // seule la durée dit si c'est le délai qui a arrêté la commande.
+        const bool delai_atteint = std::chrono::steady_clock::now() - debut >= std::chrono::seconds(delai_s);
+        if (bornee != commande && r.marqueur_recu && delai_atteint &&
+            (r.code_retour == CODE_DELAI_ADB || r.code_retour == CODE_DELAI_ADB_KILL))
         {
             r.delai_depasse = true;
             r.coupure_adb   = false; // arrêtée par le délai : ce n'est pas adb qui a signalé une coupure
@@ -286,6 +296,14 @@ fs::path dossier_donnees()
     return fs::path(home ? home : ".") / ".local" / "share";
 }
 
+fs::path dossier_configuration()
+{
+    if (const char* xdg = std::getenv("XDG_CONFIG_HOME"); xdg && *xdg)
+        return fs::path(xdg);
+    const char* home = std::getenv("HOME");
+    return fs::path(home ? home : ".") / ".config";
+}
+
 fs::path dossier_programme()
 {
     return dossier_donnees() / "lache_mon_android";
@@ -320,7 +338,7 @@ bool ecrire_fichier_exclusif(const fs::path& chemin, const std::string& contenu,
     const int fd = ::open(chemin.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
     if (fd < 0)
     {
-        erreur = "Impossible de créer " + chemin.string() + " : " + std::strerror(errno);
+        erreur = tr("Impossible de créer {} : {}", {chemin.string(), std::strerror(errno)});
         return false;
     }
     size_t ecrits = 0;
@@ -331,7 +349,7 @@ bool ecrire_fichier_exclusif(const fs::path& chemin, const std::string& contenu,
             continue;
         if (n <= 0)
         {
-            erreur = "Impossible d'écrire " + chemin.string() + " : " + std::strerror(errno);
+            erreur = tr("Impossible d'écrire {} : {}", {chemin.string(), std::strerror(errno)});
             ::close(fd);
             ::unlink(chemin.c_str());
             return false;
@@ -342,7 +360,7 @@ bool ecrire_fichier_exclusif(const fs::path& chemin, const std::string& contenu,
     const bool ferme       = ::close(fd) == 0;
     if (!synchronise || !ferme)
     {
-        erreur = "Impossible d'enregistrer " + chemin.string() + " : " + std::strerror(errno);
+        erreur = tr("Impossible d'enregistrer {} : {}", {chemin.string(), std::strerror(errno)});
         ::unlink(chemin.c_str());
         return false;
     }
@@ -353,7 +371,7 @@ bool creer_dossier_exclusif(const fs::path& chemin, std::string& erreur)
 {
     if (::mkdir(chemin.c_str(), 0700) != 0)
     {
-        erreur = "Impossible de créer le dossier " + chemin.string() + " : " + std::strerror(errno);
+        erreur = tr("Impossible de créer le dossier {} : {}", {chemin.string(), std::strerror(errno)});
         return false;
     }
     return true;

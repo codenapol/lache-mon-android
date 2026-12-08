@@ -11,6 +11,7 @@
 #include <iostream>
 
 #include "decouverte.h" // ipv4_valide
+#include "langue.h"
 #include "outils.h"     // executer_avec_marqueur, nettoyer
 
 namespace
@@ -22,9 +23,9 @@ namespace
 
     const char* const SUCCES = "Successfully paired to"; // identique d'adb 30 à 37
 
-    const char* const CONSEIL_FENETRE =
+    const char* const CONSEIL_FENETRE = a_traduire(
         "Sur le téléphone, garde la fenêtre « Associer l'appareil avec un code » ouverte : "
-        "le port et le code changent à chaque ouverture.";
+        "le port et le code changent à chaque ouverture.");
 }
 
 namespace association
@@ -50,14 +51,14 @@ namespace association
         }
 
         if (code_retour == CODE_DELAI_DEPASSE)
-            r.erreur = std::string("Le téléphone ne répond pas. ") + CONSEIL_FENETRE;
+            r.erreur = std::string(tr("Le téléphone ne répond pas. ")) + tr(CONSEIL_FENETRE);
         else if (sortie.find("Wrong password") != std::string::npos)
-            r.erreur = std::string("Code incorrect. ") + CONSEIL_FENETRE;
+            r.erreur = std::string(tr("Code incorrect. ")) + tr(CONSEIL_FENETRE);
         else if (sortie.find("Unable to start pairing client") != std::string::npos)
-            r.erreur = std::string("Le téléphone ne répond pas sur ce port. ") + CONSEIL_FENETRE;
+            r.erreur = std::string(tr("Le téléphone ne répond pas sur ce port. ")) + tr(CONSEIL_FENETRE);
         else // message inconnu ou « protocol fault » : on ne sait pas lequel des cas s'applique
-            r.erreur = std::string("Association refusée : code incorrect, port d'association erroné "
-                                   "ou fenêtre fermée sur le téléphone. ") + CONSEIL_FENETRE;
+            r.erreur = std::string(tr("Association refusée : code incorrect, port d'association erroné "
+                                   "ou fenêtre fermée sur le téléphone. ")) + tr(CONSEIL_FENETRE);
         return r;
     }
 
@@ -65,11 +66,11 @@ namespace association
     {
         ResultatAssociation r;
         if (!decouverte::ipv4_valide(ip))
-            r.erreur = "« " + ip + " » n'est pas une adresse IP valide (exemple : 192.168.1.42).";
+            r.erreur = tr("« {} » n'est pas une adresse IP valide (exemple : 192.168.1.42).", {ip});
         else if (port < 1 || port > 65535)
-            r.erreur = "Le port d'association doit être compris entre 1 et 65535.";
+            r.erreur = tr("Le port d'association doit être compris entre 1 et 65535.");
         else if (!code_valide(code))
-            r.erreur = "Le code doit comporter exactement 6 chiffres.";
+            r.erreur = tr("Le code doit comporter exactement 6 chiffres.");
         if (!r.erreur.empty())
             return r;
 

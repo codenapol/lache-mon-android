@@ -86,6 +86,8 @@ namespace
         egal(collecte::heure_locale("2026-11-28T11:20:55.123Z", 60), "2026-11-28 12:20:55", "UTC+1");
         egal(collecte::heure_locale("2026-11-28T23:30:00.000Z", 90), "2026-11-29 01:00:00", "changement de jour");
         egal(collecte::heure_locale("n'importe quoi", 0), "", "heure illisible");
+        egal(collecte::heure_locale("2026-11-28T11:20:55.123Z", 60, 600.4), "2026-11-28 12:30:55", "téléphone en avance de 10 min");
+        egal(collecte::heure_locale("2026-11-28T11:20:55.123Z", 60, -90), "2026-11-28 12:19:25", "téléphone en retard de 90 s");
     }
 }
 

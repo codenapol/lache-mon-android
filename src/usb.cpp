@@ -7,6 +7,7 @@
 // Il est distribué SANS AUCUNE GARANTIE. Voir le fichier LICENSE.
 
 #include "usb.h"
+#include "langue.h"
 #include "outils.h"
 
 #include <cctype>
@@ -38,7 +39,7 @@ std::string AppareilUsb::nom() const
 {
     if (!modele.empty())
         return modele;
-    return emulateur ? "Émulateur" : "Téléphone";
+    return emulateur ? tr("Émulateur") : tr("Téléphone");
 }
 
 namespace usb
@@ -106,7 +107,7 @@ namespace usb
             liste.appareils.push_back(std::move(appareil));
         }
         if (!entete_vu)
-            liste.erreur = nettoyer(sortie).empty() ? "adb n'a rien répondu." : nettoyer(sortie);
+            liste.erreur = nettoyer(sortie).empty() ? tr("adb n'a rien répondu.") : nettoyer(sortie);
         return liste;
     }
 
@@ -121,33 +122,33 @@ namespace usb
         if (appareil.connectable())
             return "";
         if (etat == "device") // autorisé, mais numéro de série refusé par serie_valide
-            return "Numéro de série inhabituel : ce téléphone ne peut pas être analysé.";
+            return tr("Numéro de série inhabituel : ce téléphone ne peut pas être analysé.");
         if (etat == "unauthorized")
-            return "Déverrouille le téléphone et accepte la demande « Autoriser le débogage USB ».";
+            return tr("Déverrouille le téléphone et accepte la demande « Autoriser le débogage USB ».");
         if (etat == "authorizing" || etat == "connecting")
-            return "Connexion en cours, patiente quelques secondes.";
+            return tr("Connexion en cours, patiente quelques secondes.");
         if (etat == "offline")
-            return "Le téléphone ne répond pas : débranche puis rebranche le câble.";
+            return tr("Le téléphone ne répond pas : débranche puis rebranche le câble.");
         if (etat == "no permissions")
-            return "Linux bloque l'accès au téléphone. Installe les règles udev "
+            return tr("Linux bloque l'accès au téléphone. Installe les règles udev "
                    "(sudo apt install android-sdk-platform-tools-common), ajoute-toi au groupe plugdev, "
-                   "puis débranche et rebranche le câble.";
+                   "puis débranche et rebranche le câble.");
         if (etat == "recovery" || etat == "sideload" || etat == "bootloader" || etat == "rescue")
-            return "Le téléphone n'est pas démarré normalement : redémarre-le sur Android.";
-        return "Le téléphone n'est pas prêt : débranche puis rebranche le câble.";
+            return tr("Le téléphone n'est pas démarré normalement : redémarre-le sur Android.");
+        return tr("Le téléphone n'est pas prêt : débranche puis rebranche le câble.");
     }
 
     std::string etat_court(const AppareilUsb& appareil)
     {
         const std::string& etat = appareil.etat;
-        if (appareil.connectable())   return "Prêt";
-        if (etat == "device")         return "Refusé";
-        if (etat == "unauthorized")   return "Non autorisé";
-        if (etat == "authorizing" || etat == "connecting") return "Connexion...";
-        if (etat == "offline")        return "Hors ligne";
-        if (etat == "no permissions") return "Accès refusé";
+        if (appareil.connectable())   return tr("Prêt");
+        if (etat == "device")         return tr("Refusé");
+        if (etat == "unauthorized")   return tr("Non autorisé");
+        if (etat == "authorizing" || etat == "connecting") return tr("Connexion...");
+        if (etat == "offline")        return tr("Hors ligne");
+        if (etat == "no permissions") return tr("Accès refusé");
         if (etat == "recovery" || etat == "sideload" || etat == "bootloader" || etat == "rescue")
-            return "Mode spécial";
-        return "Indisponible";
+            return tr("Mode spécial");
+        return tr("Indisponible");
     }
 }

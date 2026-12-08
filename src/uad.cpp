@@ -8,6 +8,7 @@
 
 #include "uad.h"
 #include "json.h"
+#include "langue.h"
 #include "outils.h"
 
 #include <iostream>
@@ -95,18 +96,18 @@ bool mettre_a_jour(std::string& message)
     const fs::path temporaire = fichier_liste().string() + ".nouveau";
     if (!telecharger(URL_LISTE, temporaire))
     {
-        message = "Liste UAD-ng : téléchargement impossible.";
+        message = tr("Liste UAD-ng : téléchargement impossible.");
         return false;
     }
     Liste essai;
     if (!lire_liste(lire_fichier(temporaire), essai) || essai.empty())
     {
         fs::remove(temporaire, ec);
-        message = "Liste UAD-ng : fichier reçu invalide.";
+        message = tr("Liste UAD-ng : fichier reçu invalide.");
         return false;
     }
     fs::rename(temporaire, fichier_liste(), ec);
-    message = "Liste UAD-ng : " + std::to_string(essai.size()) + " applis.";
+    message = tr("Liste UAD-ng : {} applis.", {std::to_string(essai.size())});
     return !ec;
 }
 

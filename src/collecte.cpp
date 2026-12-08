@@ -9,9 +9,11 @@
 #include "collecte.h"
 
 #include "empreinte.h"
+#include "langue.h"
 #include "outils.h"
 
 #include <algorithm>
+#include <cmath>
 #include <chrono>
 #include <cstdlib>
 #include <ctime>
@@ -48,35 +50,35 @@ namespace collecte
     std::vector<Etape> plan(const Options& o)
     {
         std::vector<Etape> p = {
-            {"etat", "get-state", "", "le téléphone répond à adb"},
-            {"adb_version", "version", "adb_version.txt", "version d'adb sur le PC"},
-            {"getprop", "shell getprop", "getprop.txt", "identité du téléphone et du système"},
-            {"date", "shell date +%s", "date.txt", "heure du téléphone (écart d'horloge)"},
-            {"fuseau", "shell date +%z", "fuseau.txt", "décalage horaire du téléphone"},
-            {"imei", "shell service call iphonesubinfo 1 s16 com.android.shell", "imei.txt", "IMEI, s'il est lisible sans root"},
-            {"utilisateurs", "shell pm list users", "users.txt", "utilisateurs et profils"},
-            {"paquets", "shell pm list packages -f -i -U", "packages.txt", "applis installées, installeur, uid"},
-            {"paquets_tiers", "shell pm list packages -3", "packages_third_party.txt", "applis tierces"},
-            {"paquets_systeme", "shell pm list packages -s", "packages_system.txt", "applis du système"},
-            {"paquets_desactives", "shell pm list packages -d", "packages_disabled.txt", "applis désactivées"},
-            {"settings_global", "shell settings list global", "settings_global.txt", "réglages globaux"},
-            {"settings_secure", "shell settings list secure", "settings_secure.txt", "réglages de sécurité"},
-            {"settings_system", "shell settings list system", "settings_system.txt", "réglages du système"},
-            {"processus", "shell ps -A", "ps.txt", "processus en cours (nom lu par MVT)"},
-            {"montages", "shell cat /proc/mounts", "proc_mounts.txt", "partitions montées (système modifié ?)"},
-            {"mount", "shell mount", "mount.txt", "partitions montées (format lu par MVT)"},
+            {"etat", "get-state", "", a_traduire("le téléphone répond à adb")},
+            {"adb_version", "version", "adb_version.txt", a_traduire("version d'adb sur le PC")},
+            {"getprop", "shell getprop", "getprop.txt", a_traduire("identité du téléphone et du système")},
+            {"date", "shell date +%s", "date.txt", a_traduire("heure du téléphone (écart d'horloge)")},
+            {"fuseau", "shell date +%z", "fuseau.txt", a_traduire("décalage horaire du téléphone")},
+            {"imei", "shell service call iphonesubinfo 1 s16 com.android.shell", "imei.txt", a_traduire("IMEI, s'il est lisible sans root")},
+            {"utilisateurs", "shell pm list users", "users.txt", a_traduire("utilisateurs et profils")},
+            {"paquets", "shell pm list packages -f -i -U", "packages.txt", a_traduire("applis installées, installeur, uid")},
+            {"paquets_tiers", "shell pm list packages -3", "packages_third_party.txt", a_traduire("applis tierces")},
+            {"paquets_systeme", "shell pm list packages -s", "packages_system.txt", a_traduire("applis du système")},
+            {"paquets_desactives", "shell pm list packages -d", "packages_disabled.txt", a_traduire("applis désactivées")},
+            {"settings_global", "shell settings list global", "settings_global.txt", a_traduire("réglages globaux")},
+            {"settings_secure", "shell settings list secure", "settings_secure.txt", a_traduire("réglages de sécurité")},
+            {"settings_system", "shell settings list system", "settings_system.txt", a_traduire("réglages du système")},
+            {"processus", "shell ps -A", "ps.txt", a_traduire("processus en cours (nom lu par MVT)")},
+            {"montages", "shell cat /proc/mounts", "proc_mounts.txt", a_traduire("partitions montées (système modifié ?)")},
+            {"mount", "shell mount", "mount.txt", a_traduire("partitions montées (format lu par MVT)")},
             {"root", "shell which -a su busybox supersu Superuser.apk KingoUser.apk SuperSu.apk magisk magiskhide magiskinit magiskpolicy",
-             "root_binaries.txt", "programmes de root (su, magisk...)"},
-            {"selinux", "shell getenforce", "selinux.txt", "mode SELinux"},
+             "root_binaries.txt", a_traduire("programmes de root (su, magisk...)")},
+            {"selinux", "shell getenforce", "selinux.txt", a_traduire("mode SELinux")},
             {"batterie", "shell dumpsys batterystats --daily", "dumpsys_batterystats_daily.txt",
-             "changements de paquets jour par jour (désinstallations)"},
-            {"reglages", "shell dumpsys settings", "dumpsys_settings.txt", "dernière appli ayant modifié chaque réglage"},
-            {"appops", "shell dumpsys appops", "dumpsys_appops.txt", "derniers accès au micro, à la caméra, à la position"},
-            {"adb", "shell dumpsys adb", "dumpsys_adb.txt", "ordinateurs autorisés en adb"},
-            {"package", "shell dumpsys package", "dumpsys_package.txt", "dates d'installation et installeur de chaque appli"},
-            {"accessibilite", "shell dumpsys accessibility", "dumpsys_accessibility.txt", "services d'accessibilité actifs"},
-            {"netstats", "shell dumpsys netstats detail", "dumpsys_netstats_detail.txt", "trafic réseau par appli"},
-            {"administration", "shell dumpsys device_policy", "dumpsys_device_policy.txt", "administrateurs de l'appareil"},
+             a_traduire("changements de paquets jour par jour (désinstallations)")},
+            {"reglages", "shell dumpsys settings", "dumpsys_settings.txt", a_traduire("dernière appli ayant modifié chaque réglage")},
+            {"appops", "shell dumpsys appops", "dumpsys_appops.txt", a_traduire("derniers accès au micro, à la caméra, à la position")},
+            {"adb", "shell dumpsys adb", "dumpsys_adb.txt", a_traduire("ordinateurs autorisés en adb")},
+            {"package", "shell dumpsys package", "dumpsys_package.txt", a_traduire("dates d'installation et installeur de chaque appli")},
+            {"accessibilite", "shell dumpsys accessibility", "dumpsys_accessibility.txt", a_traduire("services d'accessibilité actifs")},
+            {"netstats", "shell dumpsys netstats detail", "dumpsys_netstats_detail.txt", a_traduire("trafic réseau par appli")},
+            {"administration", "shell dumpsys device_policy", "dumpsys_device_policy.txt", a_traduire("administrateurs de l'appareil")},
         };
         auto sensible = [&](bool coche, Etape e)
         {
@@ -85,30 +87,30 @@ namespace collecte
             e.sensible = true;
             p.push_back(e);
         };
-        sensible(o.usagestats, {"usagestats", "shell dumpsys usagestats", "dumpsys_usagestats.txt", "utilisation des applis"});
-        sensible(o.localisation, {"location", "shell dumpsys location", "dumpsys_location.txt", "localisation"});
-        sensible(o.wifi, {"wifi", "shell dumpsys wifi", "dumpsys_wifi.txt", "réseaux Wi-Fi"});
-        sensible(o.comptes, {"account", "shell dumpsys account", "dumpsys_account.txt", "comptes enregistrés"});
-        sensible(o.bases, {"dbinfo", "shell dumpsys dbinfo", "dumpsys_dbinfo.txt", "bases de données des applis"});
-        sensible(o.logcat, {"logcat", "shell logcat -d -b all", "logcat.txt", "journal système"});
-        sensible(o.bugreport, {"bugreport", "exec-out bugreportz -s", "bugreport.zip", "rapport de bogue complet", true, 1200});
+        sensible(o.usagestats, {"usagestats", "shell dumpsys usagestats", "dumpsys_usagestats.txt", a_traduire("utilisation des applis")});
+        sensible(o.localisation, {"location", "shell dumpsys location", "dumpsys_location.txt", a_traduire("localisation")});
+        sensible(o.wifi, {"wifi", "shell dumpsys wifi", "dumpsys_wifi.txt", a_traduire("réseaux Wi-Fi")});
+        sensible(o.comptes, {"account", "shell dumpsys account", "dumpsys_account.txt", a_traduire("comptes enregistrés")});
+        sensible(o.bases, {"dbinfo", "shell dumpsys dbinfo", "dumpsys_dbinfo.txt", a_traduire("bases de données des applis")});
+        sensible(o.logcat, {"logcat", "shell logcat -d -b all", "logcat.txt", a_traduire("journal système")});
+        sensible(o.bugreport, {"bugreport", "exec-out bugreportz -s", "bugreport.zip", a_traduire("rapport de bogue complet"), true, 1200});
         return p;
     }
 
     std::vector<std::string> sensibles_cochees(const Options& o)
     {
         std::vector<std::string> l;
-        if (o.usagestats)   l.push_back("utilisation des applis (usagestats)");
-        if (o.localisation) l.push_back("localisation (location)");
-        if (o.wifi)         l.push_back("réseaux Wi-Fi (wifi)");
-        if (o.comptes)      l.push_back("comptes (account)");
-        if (o.bases)        l.push_back("bases de données (dbinfo)");
-        if (o.logcat)       l.push_back("journal système (logcat)");
-        if (o.bugreport)    l.push_back("rapport de bogue (bugreport)");
+        if (o.usagestats)   l.push_back(a_traduire("utilisation des applis (usagestats)"));
+        if (o.localisation) l.push_back(a_traduire("localisation (location)"));
+        if (o.wifi)         l.push_back(a_traduire("réseaux Wi-Fi (wifi)"));
+        if (o.comptes)      l.push_back(a_traduire("comptes (account)"));
+        if (o.bases)        l.push_back(a_traduire("bases de données (dbinfo)"));
+        if (o.logcat)       l.push_back(a_traduire("journal système (logcat)"));
+        if (o.bugreport)    l.push_back(a_traduire("rapport de bogue (bugreport)"));
         return l;
     }
 
-    std::string heure_locale(const std::string& utc_iso, int decalage_min)
+    std::string heure_locale(const std::string& utc_iso, int decalage_min, double ecart_s)
     {
         // « 2026-11-28T10:00:00.123Z »
         if (utc_iso.size() < 20 || utc_iso[10] != 'T')
@@ -120,7 +122,7 @@ namespace collecte
         tm.tm_hour = std::atoi(utc_iso.substr(11, 2).c_str());
         tm.tm_min  = std::atoi(utc_iso.substr(14, 2).c_str());
         tm.tm_sec  = std::atoi(utc_iso.substr(17, 2).c_str());
-        const std::time_t t = timegm(&tm) + (std::time_t)decalage_min * 60;
+        const std::time_t t = timegm(&tm) + (std::time_t)decalage_min * 60 + (std::time_t)std::llround(ecart_s);
         std::tm local{};
         if (!gmtime_r(&t, &local))
             return "";
@@ -137,7 +139,7 @@ namespace collecte
         r.journal = acquisition::Journal(cible);
         if (!r.journal.valide())
         {
-            r.erreur = "Appareil invalide.";
+            r.erreur = tr("Appareil invalide.");
             return r;
         }
         auto dire = [&](const std::string& texte)
@@ -153,7 +155,7 @@ namespace collecte
         for (size_t k = 0; k < etapes.size(); ++k)
         {
             const Etape& e = etapes[k];
-            dire("(" + std::to_string(k + 1) + "/" + std::to_string(etapes.size()) + ") " + e.role);
+            dire("(" + std::to_string(k + 1) + "/" + std::to_string(etapes.size()) + ") " + tr(e.role));
             const long long avant = maintenant_ms();
             acquisition::EntreeJournal& entree = r.journal.executer(e.arguments, e.binaire, e.delai_s);
             const long long apres = maintenant_ms();
@@ -165,7 +167,7 @@ namespace collecte
             if (entree.coupure_adb)
             {
                 r.interrompue = true;
-                dire("Le téléphone ne répond plus : collecte arrêtée.");
+                dire(tr("Le téléphone ne répond plus : collecte arrêtée."));
                 break;
             }
         }
@@ -214,8 +216,8 @@ namespace collecte
                     chemins.push_back(p.chemin);
             for (size_t debut = 0; debut < chemins.size() && !r.interrompue; debut += 30)
             {
-                dire("Empreintes des applis tierces (" + std::to_string(debut + 1) + " à " +
-                     std::to_string(std::min(debut + 30, chemins.size())) + ")");
+                dire(tr("Empreintes des applis tierces ({} à {})",
+                        {std::to_string(debut + 1), std::to_string(std::min(debut + 30, chemins.size()))}));
                 std::string args = "shell sha256sum";
                 for (size_t k = debut; k < chemins.size() && k < debut + 30; ++k)
                     args += " " + chemins[k];
@@ -232,7 +234,7 @@ namespace collecte
         {
             // Analyse des indicateurs : ses commandes (lecture seule) sont ajoutées au journal.
             // Le cache est vidé pour que chaque commande soit vraiment relancée et enregistrée.
-            dire("Recherche des logiciels espions connus");
+            dire(tr("Recherche des logiciels espions connus"));
             securite::vider_cache();
             acquisition::Journal& journal = r.journal;
             observer_commandes([&journal](const std::string& commande, const ResultatCommande& res, bool binaire,
@@ -255,7 +257,7 @@ namespace collecte
         r.present_a_la_fin = fin.complete() && nettoyer(fin.sortie) == "device";
         r.modules.push_back({"etat_final", statut(fin), fin.debut_utc, fin.fin_utc});
         r.fin_utc = acquisition::heure_utc(std::chrono::system_clock::now());
-        dire("Collecte terminée");
+        dire(tr("Collecte terminée"));
         return r;
     }
 }

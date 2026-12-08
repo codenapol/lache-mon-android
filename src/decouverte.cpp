@@ -24,6 +24,7 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
+#include "langue.h"
 #include "outils.h" // executer, nettoyer
 
 namespace
@@ -287,7 +288,7 @@ namespace decouverte
         ResultatDecouverte r;
         if (!ipv4_valide(ip))
         {
-            r.erreur = "« " + ip + " » n'est pas une adresse IP valide (exemple : 192.168.1.42).";
+            r.erreur = tr("« {} » n'est pas une adresse IP valide (exemple : 192.168.1.42).", {ip});
             return r;
         }
 
@@ -313,21 +314,21 @@ namespace decouverte
 
         if (!joignable)
         {
-            r.erreur = "Le téléphone ne répond pas à l'adresse " + ip + ". Vérifie l'adresse IP, "
-                       "que le téléphone est allumé, écran déverrouillé, et sur le même réseau Wi-Fi que ce PC.";
+            r.erreur = tr("Le téléphone ne répond pas à l'adresse {}. Vérifie l'adresse IP, "
+                          "que le téléphone est allumé, écran déverrouillé, et sur le même réseau Wi-Fi que ce PC.", {ip});
             return r;
         }
         if (r.ports_ouverts.empty())
         {
-            r.erreur = "Aucun port de débogage sans fil trouvé sur " + ip + ". Vérifie que le débogage "
-                       "sans fil est activé (Options pour les développeurs) : son port s'affiche aussi à cet endroit.";
+            r.erreur = tr("Aucun port de débogage sans fil trouvé sur {}. Vérifie que le débogage "
+                          "sans fil est activé (Options pour les développeurs) : son port s'affiche aussi à cet endroit.", {ip});
             return r;
         }
         if (r.ports_ouverts.size() > PORTS_MAX_SONDES)
         {
-            r.erreur = std::to_string(r.ports_ouverts.size()) + " ports ouverts sur " + ip +
-                       " : trop pour reconnaître celui du débogage sans fil. Recopie le port affiché "
-                       "dans Options pour les développeurs > Débogage sans fil.";
+            r.erreur = tr("{} ports ouverts sur {} : trop pour reconnaître celui du débogage sans fil. Recopie le port affiché "
+                          "dans Options pour les développeurs > Débogage sans fil.",
+                          {std::to_string(r.ports_ouverts.size()), ip});
             return r;
         }
 
@@ -340,12 +341,14 @@ namespace decouverte
         if (confirmes.size() == 1)
             r.port = confirmes[0];
         else if (confirmes.empty())
-            r.erreur = "Port(s) ouvert(s) sur " + ip + " (" + liste_ports(r.ports_ouverts) + "), mais aucun "
-                       "ne répond comme le débogage sans fil. Vérifie qu'il est bien activé sur le téléphone.";
+            r.erreur = tr("Port(s) ouvert(s) sur {} ({}), mais aucun "
+                          "ne répond comme le débogage sans fil. Vérifie qu'il est bien activé sur le téléphone.",
+                          {ip, liste_ports(r.ports_ouverts)});
         else
-            r.erreur = "Plusieurs ports adb trouvés sur " + ip + " (" + liste_ports(confirmes) + ") : "
-                       "impossible de savoir lequel utiliser. Recopie le port affiché dans "
-                       "Options pour les développeurs > Débogage sans fil.";
+            r.erreur = tr("Plusieurs ports adb trouvés sur {} ({}) : "
+                          "impossible de savoir lequel utiliser. Recopie le port affiché dans "
+                          "Options pour les développeurs > Débogage sans fil.",
+                          {ip, liste_ports(confirmes)});
         return r;
     }
 }

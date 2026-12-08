@@ -9,6 +9,7 @@
 #include "catalogue_apps.h"
 
 #include "alternatives.h" // fiche_alternative
+#include "langue.h"
 
 
 // Applications préinstallées inutiles les plus courantes (Google, constructeurs, partenaires)
@@ -21,33 +22,33 @@ const std::vector<AppConnue> LISTE_BLOATWARES = {
     {"com.google.android.apps.docs",             "Google Drive"},
     {"com.google.android.apps.maps",             "Google Maps"},
     {"com.google.android.gm",                    "Gmail"},
-    {"com.google.android.googlequicksearchbox",  "Application Google"},
+    {"com.google.android.googlequicksearchbox",  a_traduire("Application Google")},
     {"com.google.android.apps.googleassistant",  "Google Assistant"},
     {"com.google.ar.lens",                       "Google Lens"},
-    {"com.google.android.apps.magazines",        "Google Actualités"},
+    {"com.google.android.apps.magazines",        a_traduire("Google Actualités")},
     {"com.google.android.apps.podcasts",         "Google Podcasts"},
     {"com.google.android.apps.subscriptions.red","Google One"},
-    {"com.google.android.apps.wellbeing",        "Bien-être numérique"},
+    {"com.google.android.apps.wellbeing",        a_traduire("Bien-être numérique")},
     {"com.google.android.feedback",              "Google Feedback"},
-    {"com.google.android.music",                 "Google Play Musique"},
+    {"com.google.android.music",                 a_traduire("Google Play Musique")},
     {"com.google.android.apps.restore",          "Google Restore"},
     {"com.facebook.appmanager",                  "Meta App Manager"},
     {"com.facebook.services",                    "Meta Services"},
     {"com.facebook.system",                      "Meta App Installer"},
-    {"com.netflix.partner.activation",           "Netflix (activation partenaire)"},
+    {"com.netflix.partner.activation",           a_traduire("Netflix (activation partenaire)")},
     {"com.microsoft.skydrive",                   "OneDrive"},
     {"com.microsoft.office.officehubrow",        "Microsoft 365"},
     {"com.linkedin.android",                     "LinkedIn"},
     {"com.booking",                              "Booking.com"},
-    {"com.opera.preinstall",                     "Opera (préinstallé)"},
+    {"com.opera.preinstall",                     a_traduire("Opera (préinstallé)")},
     {"com.samsung.android.bixby.agent",          "Bixby"},
     {"com.samsung.android.app.spage",            "Samsung Free"},
     {"com.samsung.android.game.gamehome",        "Game Launcher"},
     {"com.samsung.android.arzone",               "AR Zone"},
     {"com.sec.android.app.sbrowser",             "Samsung Internet"},
     {"com.miui.analytics",                       "MIUI Analytics"},
-    {"com.miui.msa.global",                      "MIUI MSA (pubs)"},
-    {"com.miui.videoplayer",                     "Mi Vidéo"},
+    {"com.miui.msa.global",                      a_traduire("MIUI MSA (pubs)")},
+    {"com.miui.videoplayer",                     a_traduire("Mi Vidéo")},
     {"com.mi.globalbrowser",                     "Mi Browser"},
     {"com.xiaomi.glgm",                          "Xiaomi Games"},
     {"com.debug.loggerui",                       "MTK Logger"},
@@ -112,7 +113,7 @@ const std::vector<AppConnue> LISTE_PROBLEMATIQUES = {
     {"com.cleanmaster.mguard",                   "Clean Master"},
     {"com.cleanmaster.security",                 "CM Security"},
     {"com.lenovo.anyshare.gps",                  "SHAREit"},
-    {"com.estrongs.android.pop",                 "ES Explorateur de fichiers"},
+    {"com.estrongs.android.pop",                 a_traduire("ES Explorateur de fichiers")},
     {"com.UCMobile.intl",                        "UC Browser"},
     {"com.opera.mini.native",                    "Opera Mini"},
     {"com.yandex.browser",                       "Yandex Browser"},
@@ -168,12 +169,12 @@ std::string alternative_de(const std::string& paquet)
     return "";
 }
 
-// Nom lisible d'un paquet (depuis nos listes), sinon le nom du paquet lui-même
+// Nom lisible d'un paquet (depuis nos listes, traduit), sinon le nom du paquet lui-même
 std::string nom_de(const std::string& paquet)
 {
     for (const AppConnue& app : LISTE_BLOATWARES)
-        if (paquet == app.paquet) return app.nom;
+        if (paquet == app.paquet) return tr(app.nom);
     for (const AppConnue& app : LISTE_PROBLEMATIQUES)
-        if (paquet == app.paquet) return app.nom;
+        if (paquet == app.paquet) return tr(app.nom);
     return paquet;
 }
