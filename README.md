@@ -10,7 +10,7 @@ Debloat + détection de logiciels espions, sans rien installer sur le téléphon
 ![Plateforme](https://img.shields.io/badge/plateforme-Linux-informational)
 ![C++17](https://img.shields.io/badge/C%2B%2B-17-blue)
 ![Interface](https://img.shields.io/badge/interface-Dear%20ImGui-8A2BE2)
-![ADB](https://img.shields.io/badge/connexion-ADB%20Wi--Fi-3DDC84)
+![ADB](https://img.shields.io/badge/connexion-ADB%20Wi--Fi%20et%20USB-3DDC84)
 [![Licence : GPL-3.0](https://img.shields.io/badge/licence-GPL--3.0-blue)](LICENSE)
 
 [Fonctionnalités](#-fonctionnalités) •
@@ -25,7 +25,7 @@ Debloat + détection de logiciels espions, sans rien installer sur le téléphon
 
 ---
 
-**Lâche mon Android !** est un petit outil graphique qui pilote un téléphone Android via **ADB** (Android Debug Bridge), en Wi-Fi. Il permet :
+**Lâche mon Android !** est un petit outil graphique qui pilote un téléphone Android via **ADB** (Android Debug Bridge), en Wi-Fi ou par câble USB. Il permet :
 
 - 🧹 de **retirer les applis inutiles** (bloatwares) et celles qui pistent l'utilisateur ;
 - 🕵️ de **chercher des logiciels espions** connus (stalkerwares, Pegasus, Predator…) à partir des indicateurs du projet [MVT](https://github.com/mvt-project/mvt) d'Amnesty International.
@@ -144,7 +144,7 @@ chmod +x lache_mon_android-*-x86_64.AppImage
 ./lache_mon_android-*-x86_64.AppImage
 ```
 
-Rien à compiler ni à installer : `adb`, SDL2, OpenSSL et la police sont inclus. Seul `curl` doit être présent (pour télécharger les listes). Fonctionne sur toute distribution x86_64 avec glibc ≥ 2.31 (Ubuntu 20.04, Debian 11, Fedora, Arch… et plus récentes).
+Rien à compiler ni à installer : `adb`, SDL2, OpenSSL et la police sont inclus. Seul `curl` doit être présent (pour télécharger les listes). Si l'AppImage refuse de se lancer parce que FUSE manque (dans un conteneur par exemple), lance la avec l'option `--appimage-extract-and-run`. Fonctionne sur toute distribution x86_64 avec glibc ≥ 2.31 (Ubuntu 20.04, Debian 11, Fedora, Arch… et plus récentes).
 
 > [!IMPORTANT]
 > **Seule l'AppImage publiée dans les Releases de ce dépôt est officielle.** Aucun APK n'existe : le programme tourne sur le PC, jamais sur le téléphone. Vérifie l'empreinte avec `sha256sum -c lache_mon_android-*.AppImage.sha256`.

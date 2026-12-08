@@ -10,7 +10,7 @@ Debloat + spyware detection, without installing anything on the phone.
 ![Platform](https://img.shields.io/badge/platform-Linux-informational)
 ![C++17](https://img.shields.io/badge/C%2B%2B-17-blue)
 ![Interface](https://img.shields.io/badge/interface-Dear%20ImGui-8A2BE2)
-![ADB](https://img.shields.io/badge/connection-ADB%20Wi--Fi-3DDC84)
+![ADB](https://img.shields.io/badge/connection-ADB%20Wi--Fi%20and%20USB-3DDC84)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 
 [Features](#-features) •
@@ -25,7 +25,7 @@ Debloat + spyware detection, without installing anything on the phone.
 
 ---
 
-**Lâche mon Android !** is a small graphical tool that drives an Android phone through **ADB** (Android Debug Bridge), over Wi-Fi. It lets you:
+**Lâche mon Android !** is a small graphical tool that drives an Android phone through **ADB** (Android Debug Bridge), over Wi-Fi or through a USB cable. It lets you:
 
 - 🧹 **remove useless apps** (bloatware) and those that track the user;
 - 🕵️ **look for known spyware** (stalkerware, Pegasus, Predator…) using the indicators from Amnesty International's [MVT](https://github.com/mvt-project/mvt) project.
@@ -144,7 +144,7 @@ chmod +x lache_mon_android-*-x86_64.AppImage
 ./lache_mon_android-*-x86_64.AppImage
 ```
 
-Nothing to compile or install: `adb`, SDL2, OpenSSL and the font are included. Only `curl` must be present (to download the lists). Works on any x86_64 distribution with glibc ≥ 2.31 (Ubuntu 20.04, Debian 11, Fedora, Arch… and newer).
+Nothing to compile or install: `adb`, SDL2, OpenSSL and the font are included. Only `curl` must be present (to download the lists). If the AppImage refuses to start because FUSE is missing (in a container for example), run it with the `--appimage-extract-and-run` option. Works on any x86_64 distribution with glibc ≥ 2.31 (Ubuntu 20.04, Debian 11, Fedora, Arch… and newer).
 
 > [!IMPORTANT]
 > **Only the AppImage published in this repository's Releases is official.** No APK exists: the program runs on the PC, never on the phone. Check the hash with `sha256sum -c lache_mon_android-*.AppImage.sha256`.
